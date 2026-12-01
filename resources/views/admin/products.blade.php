@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products Management — Collection Trend</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'soft': '0 10px 30px -10px rgba(79, 70, 229, 0.08)',
+                        'card': '0 4px 20px -2px rgba(15, 23, 42, 0.04)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-[#F4F6FB] text-slate-800 antialiased flex h-screen overflow-hidden">
+
+    @php
+        $adminGreetingName = session('user_name') ?? auth()->user()->name ?? 'Admin';
+        $adminAvatar = session('user_avatar') ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120';
+        $ordersCount = (\Illuminate\Support\Facades\Schema::hasTable('orders') && class_exists(\App\Models\Order::class))
+            ? \App\Models\Order::count()
+            : 12;
+    @endphp
+
+    <div id="mobileSidebarBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden lg:hidden"></div>
+
+    <!-- 1. Sidebar Navigation -->
+    <aside id="sidebarDrawer" class="fixed lg:static inset-y-0 left-0 z-50 w-72 bg-gradient-to-b from-[#1E1B4B] via-[#312E81] to-[#4338CA] text-white flex flex-col justify-between p-5 shadow-2xl transform -translate-x-full lg:translate-x-0 transition-transform duration-300 shrink-0">
+        <div class="space-y-7 overflow-y-auto pr-1">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 backdrop-blur-md flex items-center justify-center shadow-lg">
+                        <i class="fa-solid fa-crown text-amber-300 text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-extrabold text-base tracking-tight text-white">CollectionTrend</span>
+                            <span class="text-[9px] font-black uppercase tracking-wider bg-amber-400 text-slate-900 px-1.5 py-0.5 rounded-md">PRO</span>
+                        </div>
+                        <p class="text-xs text-indigo-200/90 mt-0.5">Welcome back, {{ $adminGreetingName }}</p>
+                    </div>
+                </div>
+                <button id="closeSidebarBtn" type="button" class="lg:hidden w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white" aria-label="Close sidebar">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <div class="space-y-1.5">
+                <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Main Menu</p>
+
+                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-chart-pie"></i></span>
+                    <span>Dashboard</span>
+                </a>
+
+                <a href="{{ route('admin.products') }}" class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-white text-indigo-950 font-bold text-sm shadow-md transition">
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs"><i class="fa-solid fa-box-open"></i></span>
+                        <span>Products</span>
+                    </div>
+                    <span class="bg-indigo-100 text-indigo-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">{{ $products->count() }}</span>
+                </a>
+
+                <a href="{{ route('admin.orders') }}" class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-bag-shopping"></i></span>
+                        <span>Orders</span>
+                    </div>
+                    <span id="adminOrdersBadge" class="bg-rose-500 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm">{{ $ordersCount }}</span>
+                </a>
+
+                <a href="{{ route('admin.customers') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-users"></i></span>
+                    <span>Customers</span>
+                </a>
+
+                <a href="{{ route('admin.analytics') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-trend-up"></i></span>
+                    <span>Analytics</span>
+                </a>
+            </div>
+
+            <div class="space-y-1.5">
+                <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Growth & Store</p>
+
+                <a href="{{ route('admin.marketing') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-bullhorn"></i></span>
+                    <span>Marketing</span>
+                </a>
+
+                <a href="{{ route('admin.discounts') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-tags"></i></span>
+                    <span>Discounts</span>
+                </a>
+
+                <a href="{{ route('admin.settings') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-sliders"></i></span>
+                    <span>Settings</span>
+                </a>
+
+                <a href="{{ route('home') }}" class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm transition border border-white/10 mt-2">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-store text-amber-300 text-xs"></i>
+                        <span>Live Storefront</span>
+                    </div>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-indigo-200"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="mt-4 bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-4">
+            <div class="flex items-center gap-2 text-amber-300 text-xs font-extrabold uppercase tracking-wider mb-1">
+                <i class="fa-solid fa-sparkles"></i>
+                <span>Enterprise Suite</span>
+            </div>
+            <p class="text-[11px] text-indigo-100/90 leading-relaxed mb-3">
+                Automate inventory alerts, flash sales, and multi-channel analytics.
+            </p>
+            <button type="button" class="w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs transition shadow-md">
+                Upgrade Plan
+            </button>
+        </div>
+    </aside>
+
+    <!-- 2. Main Content Area -->
+    <div class="flex-1 flex flex-col h-screen overflow-y-auto">
+        <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-slate-200/70 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <button id="openSidebarBtn" type="button" class="lg:hidden w-10 h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition" aria-label="Open menu">
+                    <i class="fa-solid fa-bars text-sm"></i>
+                </button>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Products Catalog</h1>
+                    <p class="text-[11px] text-slate-500 hidden sm:block">Manage pricing, stock levels, and storefront placements</p>
+                </div>
+            </div>
+
+            <div class="flex-1 max-w-md hidden md:block">
+                <div class="relative group">
+                    <i class="fa-solid fa-magnifying-glass text-slate-400 group-focus-within:text-indigo-600 text-xs absolute left-4 top-1/2 -translate-y-1/2 transition"></i>
+                    <input id="adminSearchInput" type="text" placeholder="Search products by name, category..."
+                           class="w-full bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-indigo-300 rounded-2xl pl-10 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 outline-none transition">
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <a href="{{ route('admin.products.create') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm shadow-indigo-600/20 transition">
+                    <i class="fa-solid fa-plus text-[11px]"></i>
+                    <span>Add Product</span>
+                </a>
+                <img src="{{ $adminAvatar }}" alt="{{ $adminGreetingName }}" class="w-10 h-10 rounded-2xl object-cover ring-2 ring-indigo-100">
+            </div>
+        </header>
+
+        <main class="p-4 sm:p-8 space-y-6 max-w-[1440px] w-full mx-auto pb-12">
+            @if(session('success'))
+                <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                    <span>{{ session('success') }}</span>
+                </div>
+            @endif
+
+            @if($errors->any())
+                <div class="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-circle-exclamation text-rose-600"></i>
+                    <span>{{ $errors->first() }}</span>
+                </div>
+            @endif
+
+            <div class="bg-white rounded-3xl p-6 border border-slate-100 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">All Products (Database)</h2>
+                    <p class="text-xs text-slate-400">Stored in MySQL — synchronized seamlessly across all browsers and devices.</p>
+                </div>
+                <a href="{{ route('admin.products.create') }}" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-2xl shadow-md shadow-indigo-600/20 transition">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Add New Product</span>
+                </a>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-100 shadow-card overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/90 border-b border-slate-100 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
+                                <th class="py-4 px-6">Product</th>
+                                <th class="py-4 px-6">Category</th>
+                                <th class="py-4 px-6">Display On</th>
+                                <th class="py-4 px-6">Price</th>
+                                <th class="py-4 px-6">Stock</th>
+                                <th class="py-4 px-6">Status</th>
+                                <th class="py-4 px-6 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminProductsTableBody" class="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                            @php
+                                $allowedCategories = ['fashion', 'dress', 'hats', 't-shirts', 'shoes', 'accessories'];
+                                $fallbackImg = 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=300';
+                            @endphp
+
+                            @forelse($products as $product)
+                                @php
+                                    $rawCategory = strtolower(trim($product->category ?? 'fashion'));
+                                    $cleanCategory = in_array($rawCategory, $allowedCategories) ? $rawCategory : 'fashion';
+
+                                    $imgUrl = $product->image ?: $fallbackImg;
+                                    if (!str_starts_with($imgUrl, 'http://') && !str_starts_with($imgUrl, 'https://') && !str_starts_with($imgUrl, 'data:image')) {
+                                        $imgUrl = asset('storage/' . ltrim($imgUrl, '/'));
+                                    }
+
+                                    $stockQty = (int) ($product->stock ?? 0);
+                                    $rawStatus = $product->status ?? 'active';
+                                    $isInStock = $stockQty > 0 && ($rawStatus === 'active');
+
+                                    $target = $product->display_target ?? 'all_products';
+                                    $statusLabel = $isInStock ? 'In Stock' : 'Out of Stock';
+                                    $searchBlob = strtolower(($product->name ?? '') . ' ' . $cleanCategory . ' ' . $statusLabel . ' ' . $target);
+                                @endphp
+                                <tr class="product-row hover:bg-slate-50/70 transition" data-search="{{ $searchBlob }}">
+                                    <td class="py-4 px-6">
+                                        <div class="flex items-center gap-3.5">
+                                            <div class="w-11 h-11 rounded-2xl bg-slate-100 border border-slate-200/70 overflow-hidden shrink-0">
+                                                <img src="{{ $imgUrl }}"
+                                                     class="w-full h-full object-cover"
+                                                     alt="{{ $product->name }}"
+                                                     onerror="this.onerror=null;this.src='{{ $fallbackImg }}';">
+                                            </div>
+                                            <div>
+                                                <p class="font-bold text-slate-900">{{ $product->name }}</p>
+                                                <p class="text-[11px] text-slate-400">ID: #PRD-{{ $product->id }}</p>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="py-4 px-6">
+                                        <span class="bg-indigo-50 text-indigo-700 font-bold px-3 py-1 rounded-xl text-[11px]">
+                                            {{ ucfirst($cleanCategory) }}
+                                        </span>
+                                    </td>
+                                    <td class="py-4 px-6">
+                                        @if($target === 'new_arrivals')
+                                            <span class="bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full text-[10px] font-extrabold">New Arrivals</span>
+                                        @elseif($target === 'both')
+                                            <span class="bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 rounded-full text-[10px] font-extrabold">Both</span>
+                                        @else
+                                            <span class="bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1 rounded-full text-[10px] font-extrabold">All Products</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-4 px-6 font-extrabold text-slate-900">${{ number_format((float) $product->price, 2) }}</td>
+                                    <td class="py-4 px-6 font-bold {{ $isInStock ? 'text-emerald-600' : 'text-rose-600' }}">
+                                        {{ $stockQty }} in stock
+                                    </td>
+                                    <td class="py-4 px-6">
+                                        <span class="{{ $isInStock ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200' }} border font-extrabold text-[10px] px-3 py-1 rounded-full">
+                                            {{ $statusLabel }}
+                                        </span>
+                                    </td>
+                                    <td class="py-4 px-6 text-right">
+                                        <div class="inline-flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                class="edit-prod-btn w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition flex items-center justify-center"
+                                                data-id="{{ $product->id }}"
+                                                data-name="{{ e($product->name) }}"
+                                                data-category="{{ $cleanCategory }}"
+                                                data-price="{{ $product->price }}"
+                                                data-stock="{{ $stockQty }}"
+                                                data-status="{{ $rawStatus }}"
+                                                data-display-target="{{ $target }}"
+                                                data-image="{{ e($product->image ?? '') }}"
+                                                data-description="{{ e($product->description ?? '') }}"
+                                                title="Edit Product">
+                                                <i class="fa-solid fa-pen text-xs"></i>
+                                            </button>
+
+                                            <form action="{{ route('admin.products.destroy', $product->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this product from the database?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition flex items-center justify-center" title="Delete Product">
+                                                    <i class="fa-solid fa-trash text-xs"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr id="emptyDbRow">
+                                    <td colspan="7" class="py-10 text-center text-slate-400 font-semibold">
+                                        No products found in database. Click "Add New Product" to create one.
+                                    </td>
+                                </tr>
+                            @endforelse
+
+                            <tr id="noSearchMatchRow" class="hidden">
+                                <td colspan="7" class="py-10 text-center text-slate-400 font-semibold">
+                                    No matching products found.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="px-6 py-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-semibold">
+                    <span id="adminTotalCountText">Total Products: {{ $products->count() }}</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Edit Product Modal -->
+    <div id="editProductModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div id="editModalBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+        <div class="relative bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl z-10 space-y-4 border border-slate-100">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-extrabold text-slate-900">Edit Product</h3>
+                <button id="closeEditModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+
+            <form id="editProductForm" method="POST" action="" class="space-y-4">
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">PRODUCT NAME</label>
+                    <input id="editProdName" name="name" type="text" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">CATEGORY</label>
+                        <select id="editProdCategory" name="category" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                            <option value="fashion">Fashion</option>
+                            <option value="dress">Dress</option>
+                            <option value="hats">Hats</option>
+                            <option value="t-shirts">T-shirts</option>
+                            <option value="shoes">Shoes</option>
+                            <option value="accessories">Accessories</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">PRICE ($)</label>
+                        <input id="editProdPrice" name="price" type="number" step="0.01" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">STOCK</label>
+                        <input id="editProdStock" name="stock" type="number" min="0" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">STATUS</label>
+                        <select id="editProdStatus" name="status" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                            <option value="active">Active</option>
+                            <option value="out_of_stock">Out of Stock</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">SHOW ON</label>
+                        <select id="editProdDisplayTarget" name="display_target" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                            <option value="all_products">All Products Only</option>
+                            <option value="new_arrivals">New Arrivals Only</option>
+                            <option value="both">Both</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">IMAGE URL</label>
+                    <input id="editProdImage" name="image" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">DESCRIPTION</label>
+                    <textarea id="editProdDescription" name="description" rows="3" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30"></textarea>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button id="cancelEditBtn" type="button" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-2xl transition">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-2xl shadow-md shadow-indigo-600/20 transition">
+                        Update Product
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const sidebarDrawer = document.getElementById('sidebarDrawer');
+        const mobileSidebarBackdrop = document.getElementById('mobileSidebarBackdrop');
+        document.getElementById('openSidebarBtn')?.addEventListener('click', () => {
+            sidebarDrawer?.classList.remove('-translate-x-full');
+            mobileSidebarBackdrop?.classList.remove('hidden');
+        });
+        document.getElementById('closeSidebarBtn')?.addEventListener('click', () => {
+            sidebarDrawer?.classList.add('-translate-x-full');
+            mobileSidebarBackdrop?.classList.add('hidden');
+        });
+        mobileSidebarBackdrop?.addEventListener('click', () => {
+            sidebarDrawer?.classList.add('-translate-x-full');
+            mobileSidebarBackdrop?.classList.add('hidden');
+        });
+
+        const updateUrlTemplate = "{{ url('/admin/products/__ID__') }}";
+        const editModal = document.getElementById('editProductModal');
+        const editForm = document.getElementById('editProductForm');
+
+        function openEditModalFromBtn(btn) {
+            const id = btn.getAttribute('data-id');
+            if (!id || !editForm) return;
+
+            editForm.action = updateUrlTemplate.replace('__ID__', encodeURIComponent(id));
+            document.getElementById('editProdName').value = btn.getAttribute('data-name') || '';
+            document.getElementById('editProdCategory').value = (btn.getAttribute('data-category') || 'fashion').toLowerCase();
+            document.getElementById('editProdPrice').value = btn.getAttribute('data-price') || 0;
+            document.getElementById('editProdStock').value = btn.getAttribute('data-stock') || 0;
+            document.getElementById('editProdStatus').value = btn.getAttribute('data-status') || 'active';
+            document.getElementById('editProdDisplayTarget').value = btn.getAttribute('data-display-target') || 'all_products';
+            document.getElementById('editProdImage').value = btn.getAttribute('data-image') || '';
+            document.getElementById('editProdDescription').value = btn.getAttribute('data-description') || '';
+
+            editModal?.classList.remove('hidden');
+            editModal?.classList.add('flex');
+        }
+
+        function closeEditModal() {
+            editModal?.classList.add('hidden');
+            editModal?.classList.remove('flex');
+        }
+
+        document.querySelectorAll('.edit-prod-btn').forEach((btn) => {
+            btn.addEventListener('click', () => openEditModalFromBtn(btn));
+        });
+
+        document.getElementById('closeEditModalBtn')?.addEventListener('click', closeEditModal);
+        document.getElementById('cancelEditBtn')?.addEventListener('click', closeEditModal);
+        document.getElementById('editModalBackdrop')?.addEventListener('click', closeEditModal);
+
+        const searchInput = document.getElementById('adminSearchInput');
+        const totalText = document.getElementById('adminTotalCountText');
+        const noMatchRow = document.getElementById('noSearchMatchRow');
+
+        searchInput?.addEventListener('input', () => {
+            const q = searchInput.value.trim().toLowerCase();
+            const rows = document.querySelectorAll('#adminProductsTableBody .product-row');
+            let visibleCount = 0;
+
+            rows.forEach((row) => {
+                const hay = row.getAttribute('data-search') || '';
+                const match = !q || hay.includes(q);
+                row.classList.toggle('hidden', !match);
+                if (match) visibleCount++;
+            });
+
+            if (noMatchRow && rows.length > 0) {
+                noMatchRow.classList.toggle('hidden', visibleCount > 0);
+            }
+
+            if (totalText) {
+                totalText.textContent = `Total Products: ${visibleCount}`;
+            }
+        });
+    </script>
+</body>
+</html>
