@@ -5,28 +5,27 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class HomeController extends Controller
 {
-    // សម្រាប់បង្ហាញទំព័រដើម (Home)
     public function index()
     {
-        return view('welcome'); // ឬ view('shop') អាស្រ័យលើហ្វាល Blade របស់អ្នក
+        return view('welcome');
     }
 
-    // បន្ថែម function នេះដើម្បីដោះស្រាយ Error លើទំព័រ /shop
     public function shop()
     {
-        return view('shop'); // ហៅទំព័រ shop.blade.php មកបង្ហាញ
+        return view('shop');
     }
 
-    // បង្ហាញទំព័រ Signup (GET /signup)
     public function showSignup()
     {
-        return view('signup'); // ផ្លាស់ប្តូរឈ្មោះ view បើ Blade របស់អ្នកឈ្មោះផ្សេង
+        return view('signup');
     }
 
-    // Handle ការចុះឈ្មោះ (POST /signup)
     public function signup(Request $request)
     {
         $validated = $request->validate([
@@ -35,27 +34,39 @@ class HomeController extends Controller
             'password' => ['required', 'string', 'min:6'],
         ]);
 
-        $email = strtolower(trim($validated['email']));
-        $role = $email === 'admin@gmail.com' ? 'admin' : 'user';
+        try {
+            $email = strtolower(trim($validated['email']));
+            $role = $email === 'admin@gmail.com' ? 'admin' : 'user';
 
-        $user = User::create([
-            'name' => trim($validated['name']),
-            'email' => $email,
-            'password' => $validated['password'], // User model cast 'password' => 'hashed' ដោយស្វ័យប្រវត្តិ
-            'role' => $role,
-        ]);
+            $data = [
+                'name' => trim($validated['name']),
+                'email' => $email,
+                'password' => Hash::make($validated['password']),
+            ];
 
-        Auth::login($user);
-        session(['user_name' => $user->name, 'user_role' => $user->role]);
+            if (Schema::hasColumn('users', 'role')) {
+                $data['role'] = $role;
+            }
 
-        if ($user->role === 'admin') {
-            return redirect()->route('admin.dashboard');
+            $user = User::create($data);
+
+            Auth::login($user);
+            session(['user_name' => $user->name, 'user_role' => $user->role ?? $role]);
+
+            if (($user->role ?? $role) === 'admin') {
+                return redirect()->route('admin.dashboard');
+            }
+
+            return redirect()->route('shop');
+        } catch (\Throwable $e) {
+            Log::error('Signup failed: ' . $e->getMessage());
+
+            return back()
+                ->withInput($request->except('password'))
+                ->with('error', 'Unable to create account right now. Please check database or try again.');
         }
-
-        return redirect()->route('shop');
     }
 
-    // សម្រាប់ពិនិត្យ Login Admin
     public function loginAdmin(Request $request)
     {
         if ($request->email === 'admin@gmail.com' && $request->password === '123456789') {

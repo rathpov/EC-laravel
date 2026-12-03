@@ -151,7 +151,7 @@
                 </button>
                 <div>
                     <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Products Catalog</h1>
-                    <p class="text-[11px] text-slate-500 hidden sm:block">Manage pricing, stock levels, and storefront placements</p>
+                    <p class="text-[11px] text-slate-500 hidden sm:block">Auto Out of Stock when sold out in Shop</p>
                 </div>
             </div>
 
@@ -174,9 +174,12 @@
 
         <main class="p-4 sm:p-8 space-y-6 max-w-[1440px] w-full mx-auto pb-12">
             @if(session('success'))
-                <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
-                    <i class="fa-solid fa-circle-check text-emerald-600"></i>
-                    <span>{{ session('success') }}</span>
+                <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                        <span>{{ session('success') }}</span>
+                    </div>
+                    
                 </div>
             @endif
 
@@ -189,13 +192,16 @@
 
             <div class="bg-white rounded-3xl p-6 border border-slate-100 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">All Products (Database)</h2>
-                    <p class="text-xs text-slate-400">Stored in MySQL — synchronized seamlessly across all browsers and devices.</p>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">All Products </h2>
+                    
                 </div>
-                <a href="{{ route('admin.products.create') }}" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-2xl shadow-md shadow-indigo-600/20 transition">
-                    <i class="fa-solid fa-plus"></i>
-                    <span>Add New Product</span>
-                </a>
+                <div class="flex items-center gap-2.5">
+                    
+                    <a href="{{ route('admin.products.create') }}" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-2xl shadow-md shadow-indigo-600/20 transition">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Add New Product</span>
+                    </a>
+                </div>
             </div>
 
             <div class="bg-white rounded-3xl border border-slate-100 shadow-card overflow-hidden">
@@ -228,9 +234,10 @@
                                         $imgUrl = asset('storage/' . ltrim($imgUrl, '/'));
                                     }
 
-                                    $stockQty = (int) ($product->stock ?? 0);
-                                    $rawStatus = $product->status ?? 'active';
-                                    $isInStock = $stockQty > 0 && ($rawStatus === 'active');
+                                    $stockQty = max(0, (int) ($product->stock ?? 0));
+                                    $rawStatus = strtolower(trim((string) ($product->status ?? 'active')));
+                                    $isInStock = ($stockQty > 0) && ($rawStatus !== 'out_of_stock');
+                                    $effectiveStatus = $isInStock ? 'active' : 'out_of_stock';
 
                                     $target = $product->display_target ?? 'all_products';
                                     $statusLabel = $isInStock ? 'In Stock' : 'Out of Stock';
@@ -265,7 +272,12 @@
                                             <span class="bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1 rounded-full text-[10px] font-extrabold">All Products</span>
                                         @endif
                                     </td>
-                                    <td class="py-4 px-6 font-extrabold text-slate-900">${{ number_format((float) $product->price, 2) }}</td>
+                                    <td class="py-4 px-6 font-extrabold text-slate-900">
+                                        ${{ number_format((float) $product->price, 2) }}
+                                        @if(!empty($product->old_price) && (float) $product->old_price > (float) $product->price)
+                                            <span class="block text-[10px] font-semibold text-slate-400 line-through">${{ number_format((float) $product->old_price, 2) }}</span>
+                                        @endif
+                                    </td>
                                     <td class="py-4 px-6 font-bold {{ $isInStock ? 'text-emerald-600' : 'text-rose-600' }}">
                                         {{ $stockQty }} in stock
                                     </td>
@@ -283,8 +295,10 @@
                                                 data-name="{{ e($product->name) }}"
                                                 data-category="{{ $cleanCategory }}"
                                                 data-price="{{ $product->price }}"
+                                                data-old-price="{{ $product->old_price ?? '' }}"
+                                                data-badge="{{ e($product->badge ?? '') }}"
                                                 data-stock="{{ $stockQty }}"
-                                                data-status="{{ $rawStatus }}"
+                                                data-status="{{ $effectiveStatus }}"
                                                 data-display-target="{{ $target }}"
                                                 data-image="{{ e($product->image ?? '') }}"
                                                 data-description="{{ e($product->description ?? '') }}"
@@ -329,26 +343,29 @@
     <!-- Edit Product Modal -->
     <div id="editProductModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
         <div id="editModalBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
-        <div class="relative bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl z-10 space-y-4 border border-slate-100">
+        <div class="relative bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl z-10 space-y-4 border border-slate-100 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="text-base font-extrabold text-slate-900">Edit Product</h3>
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">Edit Product</h3>
+                    <p id="editModalTargetHint" class="text-[11px] text-slate-400">Saves to Database & updates Shop immediately</p>
+                </div>
                 <button id="closeEditModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
                     <i class="fa-solid fa-xmark text-xs"></i>
                 </button>
             </div>
 
-            <form id="editProductForm" method="POST" action="" class="space-y-4">
+            <form id="editProductForm" method="POST" action="{{ url('/admin/products/1') }}" class="space-y-4">
                 @csrf
                 @method('PUT')
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">PRODUCT NAME</label>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">PRODUCT NAME *</label>
                     <input id="editProdName" name="name" type="text" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">CATEGORY</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">CATEGORY (SHOP FILTER)</label>
                         <select id="editProdCategory" name="category" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
                             <option value="fashion">Fashion</option>
                             <option value="dress">Dress</option>
@@ -359,25 +376,7 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">PRICE ($)</label>
-                        <input id="editProdPrice" name="price" type="number" step="0.01" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">STOCK</label>
-                        <input id="editProdStock" name="stock" type="number" min="0" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">STATUS</label>
-                        <select id="editProdStatus" name="status" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
-                            <option value="active">Active</option>
-                            <option value="out_of_stock">Out of Stock</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">SHOW ON</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">SHOW ON (SHOP SECTION)</label>
                         <select id="editProdDisplayTarget" name="display_target" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
                             <option value="all_products">All Products Only</option>
                             <option value="new_arrivals">New Arrivals Only</option>
@@ -386,8 +385,37 @@
                     </div>
                 </div>
 
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">PRICE ($) *</label>
+                        <input id="editProdPrice" name="price" type="number" step="0.01" min="0" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">OLD PRICE ($)</label>
+                        <input id="editProdOldPrice" name="old_price" type="number" step="0.01" min="0" placeholder="Optional" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">BADGE TAG</label>
+                        <input id="editProdBadge" name="badge" type="text" placeholder="e.g. New, -20%" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">STOCK QTY *</label>
+                        <input id="editProdStock" name="stock" type="number" min="0" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">STATUS</label>
+                        <select id="editProdStatus" name="status" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                            <option value="active">Active (In Stock)</option>
+                            <option value="out_of_stock">Out of Stock</option>
+                        </select>
+                    </div>
+                </div>
+
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">IMAGE URL</label>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">IMAGE URL OR STORAGE PATH</label>
                     <input id="editProdImage" name="image" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
                 </div>
 
@@ -400,8 +428,8 @@
                     <button id="cancelEditBtn" type="button" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-2xl transition">
                         Cancel
                     </button>
-                    <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-2xl shadow-md shadow-indigo-600/20 transition">
-                        Update Product
+                    <button id="saveEditProdBtn" type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-2xl shadow-md shadow-indigo-600/20 transition inline-flex items-center gap-2">
+                        <span>Save & Publish</span>
                     </button>
                 </div>
             </form>
@@ -409,79 +437,155 @@
     </div>
 
     <script>
-        const sidebarDrawer = document.getElementById('sidebarDrawer');
-        const mobileSidebarBackdrop = document.getElementById('mobileSidebarBackdrop');
-        document.getElementById('openSidebarBtn')?.addEventListener('click', () => {
-            sidebarDrawer?.classList.remove('-translate-x-full');
-            mobileSidebarBackdrop?.classList.remove('hidden');
-        });
-        document.getElementById('closeSidebarBtn')?.addEventListener('click', () => {
-            sidebarDrawer?.classList.add('-translate-x-full');
-            mobileSidebarBackdrop?.classList.add('hidden');
-        });
-        mobileSidebarBackdrop?.addEventListener('click', () => {
-            sidebarDrawer?.classList.add('-translate-x-full');
-            mobileSidebarBackdrop?.classList.add('hidden');
-        });
-
-        const updateUrlTemplate = "{{ url('/admin/products/__ID__') }}";
-        const editModal = document.getElementById('editProductModal');
-        const editForm = document.getElementById('editProductForm');
-
-        function openEditModalFromBtn(btn) {
-            const id = btn.getAttribute('data-id');
-            if (!id || !editForm) return;
-
-            editForm.action = updateUrlTemplate.replace('__ID__', encodeURIComponent(id));
-            document.getElementById('editProdName').value = btn.getAttribute('data-name') || '';
-            document.getElementById('editProdCategory').value = (btn.getAttribute('data-category') || 'fashion').toLowerCase();
-            document.getElementById('editProdPrice').value = btn.getAttribute('data-price') || 0;
-            document.getElementById('editProdStock').value = btn.getAttribute('data-stock') || 0;
-            document.getElementById('editProdStatus').value = btn.getAttribute('data-status') || 'active';
-            document.getElementById('editProdDisplayTarget').value = btn.getAttribute('data-display-target') || 'all_products';
-            document.getElementById('editProdImage').value = btn.getAttribute('data-image') || '';
-            document.getElementById('editProdDescription').value = btn.getAttribute('data-description') || '';
-
-            editModal?.classList.remove('hidden');
-            editModal?.classList.add('flex');
-        }
-
-        function closeEditModal() {
-            editModal?.classList.add('hidden');
-            editModal?.classList.remove('flex');
-        }
-
-        document.querySelectorAll('.edit-prod-btn').forEach((btn) => {
-            btn.addEventListener('click', () => openEditModalFromBtn(btn));
-        });
-
-        document.getElementById('closeEditModalBtn')?.addEventListener('click', closeEditModal);
-        document.getElementById('cancelEditBtn')?.addEventListener('click', closeEditModal);
-        document.getElementById('editModalBackdrop')?.addEventListener('click', closeEditModal);
-
-        const searchInput = document.getElementById('adminSearchInput');
-        const totalText = document.getElementById('adminTotalCountText');
-        const noMatchRow = document.getElementById('noSearchMatchRow');
-
-        searchInput?.addEventListener('input', () => {
-            const q = searchInput.value.trim().toLowerCase();
-            const rows = document.querySelectorAll('#adminProductsTableBody .product-row');
-            let visibleCount = 0;
-
-            rows.forEach((row) => {
-                const hay = row.getAttribute('data-search') || '';
-                const match = !q || hay.includes(q);
-                row.classList.toggle('hidden', !match);
-                if (match) visibleCount++;
+        document.addEventListener('DOMContentLoaded', () => {
+            const sidebarDrawer = document.getElementById('sidebarDrawer');
+            const mobileSidebarBackdrop = document.getElementById('mobileSidebarBackdrop');
+            document.getElementById('openSidebarBtn')?.addEventListener('click', () => {
+                sidebarDrawer?.classList.remove('-translate-x-full');
+                mobileSidebarBackdrop?.classList.remove('hidden');
+            });
+            document.getElementById('closeSidebarBtn')?.addEventListener('click', () => {
+                sidebarDrawer?.classList.add('-translate-x-full');
+                mobileSidebarBackdrop?.classList.add('hidden');
+            });
+            mobileSidebarBackdrop?.addEventListener('click', () => {
+                sidebarDrawer?.classList.add('-translate-x-full');
+                mobileSidebarBackdrop?.classList.add('hidden');
             });
 
-            if (noMatchRow && rows.length > 0) {
-                noMatchRow.classList.toggle('hidden', visibleCount > 0);
+            const editModal = document.getElementById('editProductModal');
+            const editForm = document.getElementById('editProductForm');
+            const editStockInput = document.getElementById('editProdStock');
+            const editStatusSelect = document.getElementById('editProdStatus');
+            const saveEditProdBtn = document.getElementById('saveEditProdBtn');
+            const editModalTargetHint = document.getElementById('editModalTargetHint');
+
+            let leftPageAt = null;
+            document.addEventListener('visibilitychange', () => {
+                const isModalOpen = editModal && !editModal.classList.contains('hidden');
+                if (document.hidden) {
+                    leftPageAt = Date.now();
+                } else if (!isModalOpen && leftPageAt && (Date.now() - leftPageAt) > 1000) {
+                    window.location.reload();
+                }
+            });
+
+            function syncStatusFromStock() {
+                if (!editStockInput || !editStatusSelect) return;
+                const qty = Number(editStockInput.value);
+                if (!Number.isFinite(qty) || qty <= 0) {
+                    editStockInput.value = '0';
+                    editStatusSelect.value = 'out_of_stock';
+                } else {
+                    editStatusSelect.value = 'active';
+                }
             }
 
-            if (totalText) {
-                totalText.textContent = `Total Products: ${visibleCount}`;
+            function syncStockFromStatus() {
+                if (!editStockInput || !editStatusSelect) return;
+                const qty = Number(editStockInput.value);
+                if (editStatusSelect.value === 'out_of_stock') {
+                    editStockInput.value = '0';
+                } else if (!Number.isFinite(qty) || qty <= 0) {
+                    editStockInput.value = '1';
+                }
             }
+
+            editStockInput?.addEventListener('input', syncStatusFromStock);
+            editStatusSelect?.addEventListener('change', syncStockFromStatus);
+
+            function buildUpdateUrl(id) {
+                const base = "{{ url('/admin/products') }}".replace(/\/+$/, '');
+                return `${base}/${encodeURIComponent(id)}`;
+            }
+
+            function openEditModalFromBtn(btn) {
+                const id = btn.getAttribute('data-id');
+                if (!id || !editForm || !editModal) return;
+
+                const actionUrl = buildUpdateUrl(id);
+                editForm.setAttribute('action', actionUrl);
+                if (editModalTargetHint) {
+                    editModalTargetHint.textContent = `Product #PRD-${id} → ${actionUrl}`;
+                }
+
+                document.getElementById('editProdName').value = btn.getAttribute('data-name') || '';
+                document.getElementById('editProdCategory').value = (btn.getAttribute('data-category') || 'fashion').toLowerCase();
+                document.getElementById('editProdPrice').value = btn.getAttribute('data-price') || 0;
+                document.getElementById('editProdOldPrice').value = btn.getAttribute('data-old-price') || '';
+                document.getElementById('editProdBadge').value = btn.getAttribute('data-badge') || '';
+
+                const stockVal = Number(btn.getAttribute('data-stock') ?? 0);
+                const safeStock = Number.isFinite(stockVal) ? Math.max(0, stockVal) : 0;
+                if (editStockInput) editStockInput.value = String(safeStock);
+
+                const statusVal = btn.getAttribute('data-status') || (safeStock > 0 ? 'active' : 'out_of_stock');
+                if (editStatusSelect) {
+                    editStatusSelect.value = safeStock <= 0 ? 'out_of_stock' : statusVal;
+                }
+
+                document.getElementById('editProdDisplayTarget').value = btn.getAttribute('data-display-target') || 'all_products';
+                document.getElementById('editProdImage').value = btn.getAttribute('data-image') || '';
+                document.getElementById('editProdDescription').value = btn.getAttribute('data-description') || '';
+
+                if (saveEditProdBtn) {
+                    saveEditProdBtn.disabled = false;
+                    saveEditProdBtn.innerHTML = '<span>Save & Publish</span>';
+                }
+
+                editModal.classList.remove('hidden');
+                editModal.classList.add('flex');
+            }
+
+            function closeEditModal() {
+                if (!editModal) return;
+                editModal.classList.add('hidden');
+                editModal.classList.remove('flex');
+            }
+
+            editForm?.addEventListener('submit', () => {
+                if (saveEditProdBtn) {
+                    saveEditProdBtn.disabled = true;
+                    saveEditProdBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i><span>Saving...</span>';
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                const editBtn = e.target.closest('.edit-prod-btn');
+                if (editBtn) {
+                    e.preventDefault();
+                    openEditModalFromBtn(editBtn);
+                }
+            });
+
+            document.getElementById('closeEditModalBtn')?.addEventListener('click', closeEditModal);
+            document.getElementById('cancelEditBtn')?.addEventListener('click', closeEditModal);
+            document.getElementById('editModalBackdrop')?.addEventListener('click', closeEditModal);
+
+            const searchInput = document.getElementById('adminSearchInput');
+            const totalText = document.getElementById('adminTotalCountText');
+            const noMatchRow = document.getElementById('noSearchMatchRow');
+
+            searchInput?.addEventListener('input', () => {
+                const q = searchInput.value.trim().toLowerCase();
+                const rows = document.querySelectorAll('#adminProductsTableBody .product-row');
+                let visibleCount = 0;
+
+                rows.forEach((row) => {
+                    const hay = row.getAttribute('data-search') || '';
+                    const match = !q || hay.includes(q);
+                    row.classList.toggle('hidden', !match);
+                    if (match) visibleCount++;
+                });
+
+                if (noMatchRow && rows.length > 0) {
+                    noMatchRow.classList.toggle('hidden', visibleCount > 0);
+                }
+
+                if (totalText) {
+                    totalText.textContent = `Total Products: ${visibleCount}`;
+                }
+            });
         });
     </script>
 </body>

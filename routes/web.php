@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -57,10 +58,9 @@ $handleAdminLogin = function (string $email, string $password): bool {
     return false;
 };
 
-// Helper ទាញផលិតផលពី Database (MySQL / MariaDB)
+// Helper ទាញផលិតផលពី Database (MySQL / MariaDB) សម្រាប់បង្ហាញភ្លាមៗលើ Shop
 $getDatabaseShopProducts = function () {
-    $products = Product::where('status', '!=', 'out_of_stock')
-        ->orderByDesc('id')
+    $products = Product::orderByDesc('id')
         ->get()
         ->map(function ($p) {
             $img = $p->image ?: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400';
@@ -73,18 +73,31 @@ $getDatabaseShopProducts = function () {
                 $img = asset('storage/' . ltrim($img, '/'));
             }
 
-            $stock = (int) ($p->stock ?? 0);
+            $stock = max(0, (int) ($p->stock ?? 0));
+            $rawStatus = strtolower((string) ($p->status ?? 'active'));
+            $isOutOfStock = $stock <= 0 || $rawStatus === 'out_of_stock';
+            $status = $isOutOfStock ? 'out_of_stock' : 'active';
+
+            $price = (float) $p->price;
+            $oldPrice = (isset($p->old_price) && is_numeric($p->old_price) && (float) $p->old_price > $price)
+                ? (float) $p->old_price
+                : null;
+
+            $badge = $isOutOfStock
+                ? 'OUT OF STOCK'
+                : (!empty($p->badge) ? $p->badge : 'IN STOCK');
 
             return [
                 'id'             => $p->id,
                 'name'           => $p->name,
                 'category'       => $p->category ?: 'fashion',
-                'price'          => (float) $p->price,
+                'price'          => $price,
+                'old_price'      => $oldPrice,
                 'stock'          => $stock,
-                'status'         => $p->status ?: 'active',
+                'status'         => $status,
                 'display_target' => $p->display_target ?: 'all_products',
                 'image'          => $img,
-                'badge'          => $stock > 0 ? 'In Stock' : 'Out of Stock',
+                'badge'          => $badge,
                 'description'    => $p->description ?? '',
             ];
         });
@@ -343,32 +356,116 @@ Route::post('/checkout', function (Request $request) {
         'items_summary'    => ['nullable', 'string', 'max:1000'],
         'items_count'      => ['required', 'integer', 'min:1'],
         'total'            => ['required', 'numeric', 'min:0'],
+        'items'            => ['nullable', 'array'],
+        'items.*.id'       => ['nullable'],
+        'items.*.name'     => ['nullable', 'string', 'max:255'],
+        'items.*.qty'      => ['nullable', 'integer', 'min:1'],
     ]);
 
     $orderCode = 'ORD-' . str_pad((string) rand(1000, 9999), 4, '0', STR_PAD_LEFT);
     $savedOrder = null;
+    $updatedProducts = [];
 
-    if (Schema::hasTable('orders')) {
-        $nextNum = (Order::max('id') ?? 0) + 1244;
-        $orderCode = 'ORD' . $nextNum;
+    DB::transaction(function () use ($request, $validated, &$orderCode, &$savedOrder, &$updatedProducts) {
+        $applyStockDeduction = function (?Product $product, int $qty) use (&$updatedProducts) {
+            if (!$product) {
+                return;
+            }
+            $deductQty = max(1, $qty);
+            $currentStock = max(0, (int) ($product->stock ?? 0));
+            $newStock = max(0, $currentStock - $deductQty);
 
-        $savedOrder = Order::create([
-            'order_code'       => $orderCode,
-            'user_id'          => Auth::id() ?? session('user_id'),
-            'customer_name'    => $validated['customer_name'],
-            'customer_phone'   => $validated['customer_phone'],
-            'customer_address' => $validated['customer_address'],
-            'items_summary'    => $validated['items_summary'] ?? ($validated['items_count'] . ' item(s)'),
-            'items_count'      => $validated['items_count'],
-            'total'            => $validated['total'],
-            'status'           => 'Processing',
-        ]);
-    }
+            $product->stock = $newStock;
+            if (Schema::hasColumn('products', 'status')) {
+                $product->status = $newStock <= 0 ? 'out_of_stock' : 'active';
+            }
+            $product->save();
+
+            $updatedProducts[] = [
+                'id'     => $product->id,
+                'name'   => $product->name,
+                'stock'  => $product->stock,
+                'status' => $product->status ?? ($newStock <= 0 ? 'out_of_stock' : 'active'),
+            ];
+        };
+
+        $items = $request->input('items', []);
+        $deductedAny = false;
+
+        if (is_array($items) && count($items) > 0 && Schema::hasTable('products') && Schema::hasColumn('products', 'stock')) {
+            foreach ($items as $item) {
+                $rawId = $item['id'] ?? $item['product_id'] ?? null;
+                $itemName = trim((string) ($item['name'] ?? ''));
+                $qty = max(1, (int) ($item['qty'] ?? $item['quantity'] ?? 1));
+
+                $product = null;
+                if ($rawId !== null && $rawId !== '') {
+                    $cleanId = preg_replace('/^(new_|all_|item_|prod_)/i', '', (string) $rawId);
+                    if (is_numeric($cleanId)) {
+                        $product = Product::lockForUpdate()->find((int) $cleanId);
+                    }
+                }
+
+                if (!$product && $itemName !== '') {
+                    $product = Product::lockForUpdate()
+                        ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower($itemName)])
+                        ->first();
+                }
+
+                if ($product) {
+                    $applyStockDeduction($product, $qty);
+                    $deductedAny = true;
+                }
+            }
+        }
+
+        if (!$deductedAny && !empty($validated['items_summary']) && Schema::hasTable('products') && Schema::hasColumn('products', 'stock')) {
+            $parts = explode(',', (string) $validated['items_summary']);
+            foreach ($parts as $part) {
+                $part = trim($part);
+                if ($part === '') {
+                    continue;
+                }
+                $qty = 1;
+                $namePart = $part;
+                if (preg_match('/^(.*?)\s*\(\s*x\s*(\d+)\s*\)$/i', $part, $matches)) {
+                    $namePart = trim($matches[1]);
+                    $qty = max(1, (int) $matches[2]);
+                }
+                if ($namePart !== '') {
+                    $product = Product::lockForUpdate()
+                        ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower($namePart)])
+                        ->first();
+                    if ($product) {
+                        $applyStockDeduction($product, $qty);
+                    }
+                }
+            }
+        }
+
+        if (Schema::hasTable('orders')) {
+            $nextNum = (Order::max('id') ?? 0) + 1244;
+            $orderCode = 'ORD' . $nextNum;
+
+            $savedOrder = Order::create([
+                'order_code'       => $orderCode,
+                'user_id'          => Auth::id() ?? session('user_id'),
+                'customer_name'    => $validated['customer_name'],
+                'customer_phone'   => $validated['customer_phone'],
+                'customer_address' => $validated['customer_address'],
+                'items_summary'    => $validated['items_summary'] ?? ($validated['items_count'] . ' item(s)'),
+                'items_count'      => $validated['items_count'],
+                'total'            => $validated['total'],
+                'status'           => 'Processing',
+            ]);
+        }
+    });
 
     return response()->json([
-        'status'  => true,
-        'message' => 'Order saved successfully.',
-        'order'   => $savedOrder ?: [
+        'status'           => true,
+        'message'          => 'Order saved and stock updated.',
+        'updated_products' => $updatedProducts,
+        'order'            => $savedOrder ?: [
             'order_code'       => $orderCode,
             'customer_name'    => $validated['customer_name'],
             'customer_phone'   => $validated['customer_phone'],
@@ -423,19 +520,48 @@ Route::prefix('admin')->name('admin.')->group(function () {
             'name'           => 'required|string|max:255',
             'category'       => 'required|string|max:100',
             'price'          => 'required|numeric|min:0',
+            'old_price'      => 'nullable|numeric|min:0',
+            'badge'          => 'nullable|string|max:100',
             'stock'          => 'required|integer|min:0',
-            'status'         => 'required|string|max:50',
+            'status'         => 'nullable|string|in:active,out_of_stock',
             'display_target' => 'nullable|string|in:all_products,new_arrivals,both',
             'image'          => 'nullable|string|max:500',
             'description'    => 'nullable|string',
         ]);
 
-        $validated['display_target'] = $validated['display_target'] ?? 'all_products';
-        $validated['image'] = $validated['image'] ?: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=300';
+        $stock = max(0, (int) $validated['stock']);
+        $requestedStatus = strtolower((string) ($validated['status'] ?? 'active'));
 
-        Product::create($validated);
+        if ($requestedStatus === 'active' && $stock <= 0) {
+            $stock = 1;
+        }
+        if ($requestedStatus === 'out_of_stock') {
+            $stock = 0;
+        }
 
-        return redirect()->route('admin.products')->with('success', 'Product added to database successfully!');
+        $finalStatus = $stock > 0 ? 'active' : 'out_of_stock';
+
+        $payload = [
+            'name'           => trim($validated['name']),
+            'category'       => strtolower(trim($validated['category'])),
+            'price'          => (float) $validated['price'],
+            'stock'          => $stock,
+            'status'         => $finalStatus,
+            'display_target' => $validated['display_target'] ?? 'all_products',
+            'image'          => $validated['image'] ?: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=300',
+            'description'    => $validated['description'] ?? '',
+        ];
+
+        if (Schema::hasColumn('products', 'old_price')) {
+            $payload['old_price'] = $validated['old_price'] ?? null;
+        }
+        if (Schema::hasColumn('products', 'badge')) {
+            $payload['badge'] = $validated['badge'] ?: null;
+        }
+
+        Product::create($payload);
+
+        return redirect()->route('admin.products')->with('success', 'Product added to database and synced to Shop!');
     })->name('products.store');
 
     // Orders Management
@@ -506,7 +632,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::get('/shop', [ShopController::class, 'index'])->name('shop');
 
-    // Update Product in Database
+    // Update Product in Database & Sync to Shop
     Route::put('/products/{id}', function (Request $request, $id) {
         if (!session('admin_logged_in') || session('user_role') !== 'admin') {
             return redirect()->route('login');
@@ -518,19 +644,48 @@ Route::prefix('admin')->name('admin.')->group(function () {
             'name'           => 'required|string|max:255',
             'category'       => 'required|string|max:100',
             'price'          => 'required|numeric|min:0',
+            'old_price'      => 'nullable|numeric|min:0',
+            'badge'          => 'nullable|string|max:100',
             'stock'          => 'required|integer|min:0',
-            'status'         => 'required|string|max:50',
+            'status'         => 'nullable|string|in:active,out_of_stock',
             'display_target' => 'nullable|string|in:all_products,new_arrivals,both',
             'image'          => 'nullable|string|max:500',
             'description'    => 'nullable|string',
         ]);
 
-        $validated['display_target'] = $validated['display_target'] ?? 'all_products';
-        $validated['image'] = $validated['image'] ?: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=300';
+        $stock = max(0, (int) $validated['stock']);
+        $requestedStatus = strtolower((string) ($validated['status'] ?? 'active'));
 
-        $product->update($validated);
+        if ($requestedStatus === 'active' && $stock <= 0) {
+            $stock = 1;
+        }
+        if ($requestedStatus === 'out_of_stock') {
+            $stock = 0;
+        }
 
-        return redirect()->route('admin.products')->with('success', 'Product updated in database successfully!');
+        $finalStatus = $stock > 0 ? 'active' : 'out_of_stock';
+
+        $product->name = trim($validated['name']);
+        $product->category = strtolower(trim($validated['category']));
+        $product->price = (float) $validated['price'];
+        $product->stock = $stock;
+        $product->status = $finalStatus;
+        $product->display_target = $validated['display_target'] ?? 'all_products';
+        $product->image = $validated['image'] ?: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=300';
+        $product->description = $validated['description'] ?? '';
+
+        if (Schema::hasColumn('products', 'old_price')) {
+            $product->old_price = $validated['old_price'] ?? null;
+        }
+        if (Schema::hasColumn('products', 'badge')) {
+            $product->badge = $validated['badge'] ?: null;
+        }
+
+        $product->save();
+
+        return redirect()
+            ->route('admin.products')
+            ->with('success', "Updated #{$product->id} ({$product->name}) — " . ($finalStatus === 'active' ? "In Stock ({$stock})" : "Out of Stock"));
     })->name('products.update');
 
     // Delete Product from Database

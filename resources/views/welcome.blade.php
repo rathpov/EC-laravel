@@ -78,89 +78,95 @@
 
     <!-- 1. Top Navbar -->
     <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 transition-all duration-300">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 md:h-20">
+        <div class="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 md:h-20 gap-1 sm:gap-2">
                 
                 <!-- Left: Hamburger & Navigation Links -->
-                <div class="flex items-center space-x-4 lg:space-x-8">
-                    <button id="mobileMenuBtn" type="button" class="lg:hidden text-gray-700 hover:text-brand-blue p-2 rounded-lg hover:bg-gray-100 transition" aria-label="Toggle navigation menu">
-                        <i class="fa-solid fa-bars text-xl"></i>
+                <div class="flex items-center space-x-2 sm:space-x-4 lg:space-x-8 shrink-0">
+                    <button id="mobileMenuBtn" type="button" class="lg:hidden text-gray-700 hover:text-brand-blue p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 transition" aria-label="Toggle navigation menu">
+                        <i class="fa-solid fa-bars text-lg sm:text-xl"></i>
                     </button>
                     
                     <nav class="hidden lg:flex items-center space-x-6 text-sm font-semibold text-gray-700">
-                        <a href="#" onclick="showHomeView(event)" class="text-brand-blue font-bold transition">Home</a>
+                        <a href="{{ route('home') }}" class="text-brand-blue font-bold transition">Home</a>
                         
                         <a href="{{ route('summer.drop') }}" class="hover:text-brand-blue transition relative py-1">
                             <span>Summer Drop</span>
-                            <span class="absolute top-0 -right-2 flex h-2 w-2">
-                              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-red opacity-75"></span>
-                              <span class="relative inline-flex rounded-full h-2 w-2 bg-brand-red"></span>
-                            </span>
+                            
                         </a>
                         <a href="{{ route('shop') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
                             <span>Shop</span>
-                            <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 group-hover:text-brand-blue transition-transform group-hover:rotate-180"></i>
+                            
                         </a>
-                        <a href="#categories" onclick="showHomeView(null, '#categories')" class="hover:text-brand-blue transition">Collections</a>
-                        <a href="{{ route('contact') }}" class="hover:text-brand-blue transition">Contact</a>
-                        <a href="{{ route('about') }}" class="hover:text-brand-blue transition">About</a>
+                        <a href="{{ route('collections') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
+                            <span>Collections</span>
+                            
+                        </a>
+                        <a href="{{ route('contact') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
+                            <span>Contact</span>
+                            
+                        </a>
+                        <a href="{{ route('about') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
+                            <span>About</span>
+                            
+                        </a>
                     </nav>
                 </div>
 
                 <!-- Center: Brand Logo -->
-                <div class="flex-1 flex justify-center lg:flex-none">
-                    <a href="#" onclick="showHomeView(event)" class="text-2xl sm:text-3xl font-serif italic font-extrabold tracking-tight text-gray-900 group flex items-center gap-1.5">
-                        <span class="text-brand-blue group-hover:text-brand-sky transition">Collection</span>
-                        <span class="text-gray-800 font-sans font-black tracking-widest text-xs uppercase bg-yellow-300 px-1.5 py-0.5 rounded shadow-sm">Trend</span>
+                <div class="flex-1 flex justify-center lg:flex-none min-w-0">
+                    <a href="{{ route('home') }}" class="text-base sm:text-2xl lg:text-3xl font-serif italic font-extrabold tracking-tight text-gray-900 group flex items-center gap-1 truncate">
+                        <span class="text-brand-blue group-hover:text-brand-sky transition truncate">Collection</span>
+                        <span class="hidden sm:inline-block text-gray-800 font-sans font-black tracking-widest text-xs uppercase bg-yellow-300 px-1.5 py-0.5 rounded shadow-sm">Trend</span>
                     </a>
                 </div>
 
-                <!-- Right: Account / Login-Signup & Action Icons -->
-                <div class="flex items-center space-x-2 sm:space-x-3">
-                    <div class="hidden md:flex items-center gap-2.5 border-r border-gray-200 pr-3 mr-1">
+                <!-- Right: Account / Login-Signup (Always visible next to Search) & Action Icons -->
+                <div class="flex items-center space-x-1 sm:space-x-3 shrink-0">
+                    <div class="flex items-center gap-1 sm:gap-2 border-r border-gray-200 pr-1.5 sm:pr-3 mr-0.5 sm:mr-1">
                         @if($isAuthenticated)
                             <a href="{{ route('account') }}" title="My Account - កែប្រែព័ត៌មានផ្ទាល់ខ្លួន"
-                               class="flex items-center gap-2 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 rounded-full transition">
+                               class="flex items-center gap-1.5 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full transition">
                                 @if($userAvatarUrl)
-                                    <img src="{{ $userAvatarUrl }}" alt="{{ $displayName }}" class="w-6 h-6 rounded-full object-cover border border-brand-blue bg-white">
+                                    <img src="{{ $userAvatarUrl }}" alt="{{ $displayName }}" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover border border-brand-blue bg-white">
                                 @else
-                                    <span class="w-6 h-6 rounded-full bg-brand-blue text-white text-xs font-bold flex items-center justify-center uppercase">
+                                    <span class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-brand-blue text-white text-[10px] sm:text-xs font-bold flex items-center justify-center uppercase">
                                         {{ $userInitial }}
                                     </span>
                                 @endif
-                                <span class="text-xs font-bold text-gray-900 max-w-[120px] truncate">
+                                <span class="hidden sm:inline text-xs font-bold text-gray-900 max-w-[120px] truncate">
                                     {{ $displayName }}
                                 </span>
                             </a>
 
                             <form action="{{ route('logout') }}" method="POST" class="inline">
                                 @csrf
-                                <button type="submit" class="text-xs font-semibold text-gray-500 hover:text-brand-red px-2.5 py-1.5 rounded-lg hover:bg-red-50 transition">
+                                <button type="submit" class="text-[10px] sm:text-xs font-semibold text-gray-500 hover:text-brand-red px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:bg-red-50 transition">
                                     Logout
                                 </button>
                             </form>
                         @else
-                            <a href="{{ route('login') }}" class="text-xs font-bold text-gray-700 hover:text-brand-blue px-3 py-2 rounded-lg hover:bg-gray-100 transition">
+                            <a href="{{ route('login') }}" class="text-[10px] sm:text-xs font-bold text-gray-700 hover:text-brand-blue px-1.5 sm:px-3 py-1 sm:py-2 rounded-lg hover:bg-gray-100 transition whitespace-nowrap">
                                 Sign In
                             </a>
-                            <a href="{{ route('signup') }}" class="text-xs font-bold bg-brand-blue text-white px-4 py-2 rounded-full hover:bg-sky-600 transition shadow-sm">
+                            <a href="{{ route('signup') }}" class="text-[10px] sm:text-xs font-bold bg-brand-blue text-white px-2 sm:px-4 py-1 sm:py-2 rounded-full hover:bg-sky-600 transition shadow-sm whitespace-nowrap">
                                 Sign Up
                             </a>
                         @endif
                     </div>
 
-                    <button id="searchToggle" type="button" class="text-gray-700 hover:text-brand-blue p-2 rounded-full hover:bg-sky-50 transition relative" aria-label="Search">
-                        <i class="fa-solid fa-magnifying-glass text-lg sm:text-xl"></i>
+                    <button id="searchToggle" type="button" class="text-gray-700 hover:text-brand-blue p-1.5 sm:p-2 rounded-full hover:bg-sky-50 transition relative" aria-label="Search">
+                        <i class="fa-solid fa-magnifying-glass text-base sm:text-xl"></i>
                     </button>
 
-                    <button id="wishlistBtn" type="button" class="text-gray-700 hover:text-brand-red p-2 rounded-full hover:bg-red-50 transition relative" aria-label="Wishlist">
-                        <i class="fa-regular fa-heart text-lg sm:text-xl"></i>
-                        <span id="wishlistCount" class="absolute top-0.5 right-0.5 bg-brand-red text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">0</span>
+                    <button id="wishlistBtn" type="button" class="text-gray-700 hover:text-brand-red p-1.5 sm:p-2 rounded-full hover:bg-red-50 transition relative" aria-label="Wishlist">
+                        <i class="fa-regular fa-heart text-base sm:text-xl"></i>
+                        <span id="wishlistCount" class="absolute top-0.5 right-0 bg-brand-red text-white text-[9px] sm:text-[10px] font-bold w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full flex items-center justify-center">0</span>
                     </button>
 
-                    <button id="cartBtn" type="button" onclick="openCartSection()" class="text-gray-700 hover:text-brand-blue p-2 rounded-full hover:bg-sky-50 transition relative" aria-label="Cart">
-                        <i class="fa-solid fa-bag-shopping text-lg sm:text-xl"></i>
-                        <span id="cartCount" class="absolute top-0 right-0 bg-brand-red text-white text-[11px] font-extrabold w-5 h-5 rounded-full flex items-center justify-center shadow-md">0</span>
+                    <button id="cartBtn" type="button" onclick="openCartSection()" class="text-gray-700 hover:text-brand-blue p-1.5 sm:p-2 rounded-full hover:bg-sky-50 transition relative" aria-label="Cart">
+                        <i class="fa-solid fa-bag-shopping text-base sm:text-xl"></i>
+                        <span id="cartCount" class="absolute top-0 right-0 bg-brand-red text-white text-[10px] sm:text-[11px] font-extrabold w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center shadow-md">0</span>
                     </button>
                 </div>
             </div>
@@ -168,35 +174,13 @@
 
         <!-- Hidden Mobile Navigation Drawer -->
         <div id="mobileMenu" class="hidden lg:hidden bg-white border-b border-gray-200 px-4 pt-2 pb-6 space-y-3 shadow-xl transition-all">
-            <a href="#" onclick="showHomeView(event)" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Home</a>
+            <a href="{{ route('home') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Home</a>
+            <a href="{{ route('summer.drop') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Summer Drop</a>
             <a href="{{ route('shop') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Shop</a>
-            <a href="#categories" onclick="showHomeView(null, '#categories')" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Categories</a>
-            <a href="#" onclick="openCartSection(); event.preventDefault();" class="block py-2 text-base font-semibold text-brand-blue border-b border-gray-100">Shopping Cart (<span id="mobileCartCount">0</span>)</a>
-            <a href="#" onclick="openOrderHistory(); event.preventDefault();" class="block py-2 text-base font-semibold text-amber-700 border-b border-gray-100">Order History (<span id="mobileHistoryCount">0</span>)</a>
-            <div class="pt-3 flex items-center justify-between text-sm text-gray-600 border-t border-gray-100">
-                @if($isAuthenticated)
-                    <a href="{{ route('account') }}" class="flex items-center gap-2">
-                        @if($userAvatarUrl)
-                            <img src="{{ $userAvatarUrl }}" alt="{{ $displayName }}" class="w-7 h-7 rounded-full object-cover border border-brand-blue bg-white">
-                        @else
-                            <span class="w-7 h-7 rounded-full bg-brand-blue text-white text-xs font-bold flex items-center justify-center uppercase">
-                                {{ $userInitial }}
-                            </span>
-                        @endif
-                        <span class="font-bold text-gray-900 underline">{{ $displayName }}</span>
-                    </a>
-                    <form action="{{ route('logout') }}" method="POST" class="inline">
-                        @csrf
-                        <button type="submit" class="text-xs font-bold text-brand-red hover:underline">Logout</button>
-                    </form>
-                @else
-                    <span>Account Access:</span>
-                    <div class="space-x-2">
-                        <a href="{{ route('login') }}" class="text-brand-blue font-bold">Sign In</a>
-                        <a href="{{ route('signup') }}" class="bg-brand-blue text-white px-3 py-1 rounded-full text-xs font-bold">Sign Up</a>
-                    </div>
-                @endif
-            </div>
+            <a href="{{ route('collections') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Collection </a>
+            <a href="{{ route('contact') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Contact </a>
+            <a href="{{ route('about') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">About </a>
+            
         </div>
 
         <!-- Search Overlay Input Form + Live Search Results -->
@@ -214,7 +198,7 @@
                 <div id="searchResultsBox" class="hidden mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 p-3 max-h-80 overflow-y-auto">
                     <div class="flex items-center justify-between px-2 pb-2 border-b border-gray-100 text-xs text-gray-500">
                         <span class="font-bold">Matching Products</span>
-                        <a id="searchShopAllLink" href="{{ route('shop') }}" class="text-brand-blue font-bold hover:underline">View all in Shop &rarr;</a>
+                        <a id="searchShopAllLink" href="{{ route('shop') }}" class="text-brand-blue font-bold hover:underline">View all in Shop →</a>
                     </div>
                     <div id="searchResultsList" class="divide-y divide-gray-100 mt-1"></div>
                 </div>
@@ -322,7 +306,7 @@
                     <div class="flex items-center gap-3">
                         <h2 id="productsSectionTitle" class="text-3xl sm:text-4xl font-serif italic font-extrabold text-gray-900">Best Sellers</h2>
                         <button id="resetFilterBtn" type="button" class="hidden text-xs font-bold bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1 rounded-full transition">
-                            Show All &times;
+                            Show All ×
                         </button>
                     </div>
                 </div>
@@ -335,11 +319,11 @@
         <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <div class="relative rounded-3xl overflow-hidden bg-gradient-to-r from-purple-200 via-pink-200 to-orange-100 p-8 sm:p-12 shadow-lg flex flex-col md:flex-row items-center justify-between">
                 <div class="space-y-4 z-10 max-w-lg text-center md:text-left mb-6 md:mb-0">
-                    <span class="text-xs font-serif italic text-purple-700 font-bold bg-white/60 px-3 py-1 rounded-full">Limited Time</span>
+                    
                     <h3 class="text-4xl sm:text-5xl font-serif italic font-extrabold text-gray-900 leading-tight">Up to 50% Off</h3>
                     <p class="text-sm text-gray-700 font-medium">On Selected Items. Grab your favorite summer styles before they run out.</p>
                     <a href="{{ route('shop') }}?sale=50" class="inline-block bg-gray-900 text-white font-extrabold text-xs uppercase tracking-wider px-7 py-3.5 rounded-full shadow-lg hover:bg-brand-blue transition">
-                        Shop Sale &rarr;
+                        Shop Sale →
                     </a>
                 </div>
                 <div class="relative z-10">
@@ -400,11 +384,11 @@
                 <button type="button" id="tab-cart" onclick="switchOrderTab('cart')" class="px-4 py-2 rounded-full bg-brand-blue text-white transition">
                     Shopping Cart
                 </button>
-                <span class="text-gray-300">&rarr;</span>
+                <span class="text-gray-300">→</span>
                 <button type="button" id="tab-checkout" onclick="switchOrderTab('checkout')" class="px-4 py-2 rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
                     Checkout
                 </button>
-                <span class="text-gray-300">&rarr;</span>
+                <span class="text-gray-300">→</span>
                 <span id="tab-confirmation" class="px-4 py-2 rounded-full bg-gray-100 text-gray-400">
                     Order Confirmation
                 </span>
@@ -687,14 +671,14 @@
                     <p class="text-xs text-indigo-200 mb-4">Get the latest updates, offers and style tips.</p>
                     <form id="newsletterForm" class="flex items-center bg-white/10 p-1 rounded-full border border-white/20">
                         <input type="email" id="newsletterEmail" required placeholder="Your email address" class="w-full bg-transparent text-white placeholder-indigo-300 text-xs px-4 py-2 outline-none">
-                        <button type="submit" class="bg-pink-500 hover:bg-pink-600 text-white px-5 py-2 rounded-full text-xs font-bold transition">&rarr;</button>
+                        <button type="submit" class="bg-pink-500 hover:bg-pink-600 text-white px-5 py-2 rounded-full text-xs font-bold transition">→</button>
                     </form>
                     <p id="subscribeMsg" class="hidden text-xs text-yellow-300 mt-2 font-bold">Thank you for subscribing!</p>
                 </div>
             </div>
 
             <div class="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-indigo-300">
-                <p>&copy; 2026 Lunara. All rights reserved.</p>
+                <p>© 2026 Lunara. All rights reserved.</p>
                 <div class="flex space-x-6 mt-4 sm:mt-0">
                     <a href="#" class="hover:underline">Privacy Policy</a>
                     <a href="#" class="hover:underline">Terms & Conditions</a>
@@ -1129,7 +1113,7 @@
                             <img src="${item.image}" alt="${item.name}" class="w-20 h-20 rounded-2xl object-cover border border-gray-100">
                             <div>
                                 <h4 class="font-bold text-sm sm:text-base text-gray-900">${item.name}</h4>
-                                <p class="text-xs text-gray-500">Color: <span class="font-semibold text-gray-700">${item.color}</span> &bull; Unit: $${item.price.toFixed(2)}</p>
+                                <p class="text-xs text-gray-500">Color: <span class="font-semibold text-gray-700">${item.color}</span> • Unit: $${item.price.toFixed(2)}</p>
                                 <p class="text-sm font-black text-brand-blue mt-1">$${lineTotal.toFixed(2)}</p>
                             </div>
                         </div>
@@ -1206,7 +1190,7 @@
                             <img src="${item.image}" alt="${item.name}" class="w-12 h-12 rounded-lg object-cover">
                             <div class="truncate">
                                 <p class="font-bold text-gray-900 truncate">${item.name}</p>
-                                <p class="text-xs text-gray-500">${item.color} &bull; Qty: ${item.qty}</p>
+                                <p class="text-xs text-gray-500">${item.color} • Qty: ${item.qty}</p>
                             </div>
                         </div>
                         <span class="font-extrabold text-gray-900 shrink-0">$${lineTotal.toFixed(2)}</span>
@@ -1234,7 +1218,7 @@
                 <div class="py-3 flex items-center justify-between text-sm">
                     <div>
                         <p class="font-bold text-gray-900">${item.name} <span class="text-xs text-gray-400">(${item.color})</span></p>
-                        <p class="text-xs text-gray-500">Qty: ${item.qty} &times; $${Number(item.price).toFixed(2)}</p>
+                        <p class="text-xs text-gray-500">Qty: ${item.qty} × $${Number(item.price).toFixed(2)}</p>
                     </div>
                     <span class="font-extrabold text-gray-900">$${(item.price * item.qty).toFixed(2)}</span>
                 </div>
@@ -1404,7 +1388,7 @@
                     <div class="bg-gray-50 rounded-2xl p-3.5 space-y-1.5 text-xs">
                         ${ord.items.map(item => `
                             <div class="flex justify-between text-gray-700">
-                                <span><strong>${item.name}</strong> (${item.color}) &times; ${item.qty}</span>
+                                <span><strong>${item.name}</strong> (${item.color}) × ${item.qty}</span>
                                 <span class="font-bold">$${(item.price * item.qty).toFixed(2)}</span>
                             </div>
                         `).join('')}
@@ -1412,7 +1396,7 @@
 
                     <div class="flex justify-end">
                         <button type="button" onclick="viewPastOrderReceipt(${idx})" class="text-xs font-extrabold text-brand-blue hover:underline">
-                            View Order Confirmation &rarr;
+                            View Order Confirmation →
                         </button>
                     </div>
                 </div>
@@ -1485,7 +1469,7 @@
                         <img src="${item.image}" alt="${item.name}" class="w-11 h-11 rounded-lg object-cover shrink-0">
                         <div class="truncate">
                             <p class="text-xs font-bold text-gray-900 truncate">${item.name}</p>
-                            <p class="text-[11px] text-gray-500 capitalize">${item.category} &bull; <span class="text-brand-blue font-bold">$${item.price.toFixed(2)}</span></p>
+                            <p class="text-[11px] text-gray-500 capitalize">${item.category} • <span class="text-brand-blue font-bold">$${item.price.toFixed(2)}</span></p>
                         </div>
                     </div>
                     <button type="button" onclick="addToCart(${item.id})" class="shrink-0 text-[11px] font-bold bg-brand-blue text-white px-3 py-1.5 rounded-full hover:bg-sky-600 transition">

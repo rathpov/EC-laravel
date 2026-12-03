@@ -40,6 +40,28 @@
     <style>
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* ចលនាវិលជុំវិញរូបភាពធំ */
+        .orbit-card {
+            --orbit-radius: 125px;
+            animation: orbitAround 18s linear infinite;
+        }
+        @media (min-width: 640px) {
+            .orbit-card {
+                --orbit-radius: 165px;
+            }
+        }
+        .orbit-wrapper:hover .orbit-card {
+            animation-play-state: paused;
+        }
+        @keyframes orbitAround {
+            0% {
+                transform: rotate(var(--start-angle)) translateX(var(--orbit-radius)) rotate(calc(-1 * var(--start-angle)));
+            }
+            100% {
+                transform: rotate(calc(var(--start-angle) + 360deg)) translateX(var(--orbit-radius)) rotate(calc(-1 * (var(--start-angle) + 360deg)));
+            }
+        }
     </style>
 </head>
 <body class="bg-brand-grayBg text-gray-900 antialiased flex flex-col min-h-screen overflow-x-clip">
@@ -54,69 +76,77 @@
 
     <!-- 1. Top Navbar -->
     <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-100 transition-all duration-300">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 md:h-20">
-                <div class="flex items-center space-x-4 lg:space-x-8">
-                    <button id="mobileMenuBtn" type="button" class="lg:hidden text-gray-700 hover:text-brand-blue p-2 rounded-lg hover:bg-gray-100 transition" aria-label="Toggle navigation menu">
-                        <i class="fa-solid fa-bars text-xl"></i>
+        <div class="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 md:h-20 gap-1 sm:gap-2">
+                <div class="flex items-center space-x-2 sm:space-x-4 lg:space-x-8 shrink-0">
+                    <button id="mobileMenuBtn" type="button" class="lg:hidden text-gray-700 hover:text-brand-blue p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 transition" aria-label="Toggle navigation menu">
+                        <i class="fa-solid fa-bars text-lg sm:text-xl"></i>
                     </button>
-
+                    
                     <nav class="hidden lg:flex items-center space-x-6 text-sm font-semibold text-gray-700">
-                        <a href="{{ route('home') }}" class="hover:text-brand-blue transition">Home</a>
-                        <a href="{{ route('summer.drop') }}#new-in" class="hover:text-brand-blue transition relative py-1">
+                        <a href="{{ route('home') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">Home</a>
+                        
+                        <a href="{{ route('summer.drop') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
                             <span>Summer Drop</span>
-                            <span class="absolute top-0 -right-2 flex h-2 w-2">
-                              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-red opacity-75"></span>
-                              <span class="relative inline-flex rounded-full h-2 w-2 bg-brand-red"></span>
-                            </span>
+                            
                         </a>
-                        <a href="{{ route('shop') }}" class="text-brand-blue font-bold transition flex items-center gap-1 group">
+                        <a href="{{ route('shop') }}" class="text-brand-blue font-bold transition">
                             <span>Shop</span>
-                            <i class="fa-solid fa-chevron-down text-[10px] text-brand-blue transition-transform group-hover:rotate-180"></i>
+                            
                         </a>
-                        <a href="{{ route('collections') }}#collections" class="hover:text-brand-blue transition">Collections</a>
-                        <a href="{{ route('contact') }}#inspiration" class="hover:text-brand-blue transition">Contact</a>
-                        <a href="{{ route('about') }}" class="hover:text-brand-blue transition">About</a>
+                        <a href="{{ route('collections') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
+                            <span>Collections</span>
+                            
+                        </a>
+                        <a href="{{ route('contact') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
+                            <span>Contact</span>
+                            
+                        </a>
+                        <a href="{{ route('about') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
+                            <span>About</span>
+                            
+                        </a>
                     </nav>
                 </div>
 
-                <div class="flex-1 flex justify-center lg:flex-none">
-                    <a href="{{ route('home') }}" class="text-2xl sm:text-3xl font-serif italic font-extrabold tracking-tight text-gray-900 group flex items-center gap-1.5">
-                        <span class="text-brand-blue group-hover:text-brand-sky transition">Collection</span>
-                        <span class="text-gray-800 font-sans font-black tracking-widest text-xs uppercase bg-yellow-300 px-1.5 py-0.5 rounded shadow-sm">TREND</span>
+
+                <div class="flex-1 flex justify-center lg:flex-none min-w-0">
+                    <a href="{{ route('home') }}" class="text-base sm:text-2xl lg:text-3xl font-serif italic font-extrabold tracking-tight text-gray-900 group flex items-center gap-1 truncate">
+                        <span class="text-brand-blue group-hover:text-brand-sky transition truncate">Collection</span>
+                        <span class="hidden sm:inline-block text-gray-800 font-sans font-black tracking-widest text-xs uppercase bg-yellow-300 px-1.5 py-0.5 rounded shadow-sm">TREND</span>
                     </a>
                 </div>
 
-                <div class="flex items-center space-x-2 sm:space-x-4">
-                    <div class="hidden md:flex items-center space-x-2 border-r border-gray-200 pr-3 mr-1">
+                <div class="flex items-center space-x-1 sm:space-x-4 shrink-0">
+                    <div class="flex items-center space-x-1 sm:space-x-2 border-r border-gray-200 pr-1.5 sm:pr-3 mr-0.5 sm:mr-1">
                         @if($isAuthenticatedUser && $currentUserName)
-                            <a href="{{ route('account') }}" class="text-xs font-bold text-brand-blue hover:underline px-2 py-1.5 transition">
+                            <a href="{{ route('account') }}" class="text-[10px] sm:text-xs font-bold text-brand-blue hover:underline px-1.5 sm:px-2 py-1 sm:py-1.5 transition max-w-[90px] sm:max-w-[120px] truncate">
                                 Hi, {{ $currentUserName }}
                             </a>
                             <form method="POST" action="{{ route('logout') }}" class="inline">
                                 @csrf
-                                <button type="submit" class="text-xs font-bold text-gray-600 hover:text-brand-red px-2.5 py-1.5 rounded-lg hover:bg-red-50 transition">
+                                <button type="submit" class="text-[10px] sm:text-xs font-bold text-gray-600 hover:text-brand-red px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:bg-red-50 transition">
                                     Logout
                                 </button>
                             </form>
                         @else
-                            <a href="{{ route('login') }}" class="text-xs font-bold text-gray-700 hover:text-brand-blue px-3 py-2 rounded-lg hover:bg-gray-100 transition">Sign In</a>
-                            <a href="{{ route('signup') }}" class="text-xs font-bold bg-brand-blue text-white px-4 py-2 rounded-full hover:bg-sky-600 transition shadow-sm">Sign Up</a>
+                            <a href="{{ route('login') }}" class="text-[10px] sm:text-xs font-bold text-gray-700 hover:text-brand-blue px-1.5 sm:px-3 py-1 sm:py-2 rounded-lg hover:bg-gray-100 transition whitespace-nowrap">Sign In</a>
+                            <a href="{{ route('signup') }}" class="text-[10px] sm:text-xs font-bold bg-brand-blue text-white px-2 sm:px-4 py-1 sm:py-2 rounded-full hover:bg-sky-600 transition shadow-sm whitespace-nowrap">Sign Up</a>
                         @endif
                     </div>
 
-                    <button id="searchToggle" type="button" class="text-gray-700 hover:text-brand-blue p-2 rounded-full hover:bg-sky-50 transition relative" aria-label="Search">
-                        <i class="fa-solid fa-magnifying-glass text-lg sm:text-xl"></i>
+                    <button id="searchToggle" type="button" class="text-gray-700 hover:text-brand-blue p-1.5 sm:p-2 rounded-full hover:bg-sky-50 transition relative" aria-label="Search">
+                        <i class="fa-solid fa-magnifying-glass text-base sm:text-xl"></i>
                     </button>
 
-                    <button id="wishlistBtn" type="button" class="text-gray-700 hover:text-brand-red p-2 rounded-full hover:bg-red-50 transition relative" aria-label="Wishlist">
-                        <i class="fa-regular fa-heart text-lg sm:text-xl"></i>
-                        <span id="wishlistCount" class="absolute top-1 right-1 bg-brand-red text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">0</span>
+                    <button id="wishlistBtn" type="button" class="text-gray-700 hover:text-brand-red p-1.5 sm:p-2 rounded-full hover:bg-red-50 transition relative" aria-label="Wishlist">
+                        <i class="fa-regular fa-heart text-base sm:text-xl"></i>
+                        <span id="wishlistCount" class="absolute top-0.5 right-0 bg-brand-red text-white text-[9px] sm:text-[10px] font-bold w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full flex items-center justify-center">0</span>
                     </button>
 
-                    <button id="cartBtn" type="button" class="text-gray-700 hover:text-brand-blue p-2 rounded-full hover:bg-sky-50 transition relative" aria-label="Cart">
-                        <i class="fa-solid fa-bag-shopping text-lg sm:text-xl"></i>
-                        <span id="cartCount" class="absolute top-0 right-0 bg-brand-red text-white text-[11px] font-extrabold w-5 h-5 rounded-full flex items-center justify-center shadow-md">0</span>
+                    <button id="cartBtn" type="button" class="text-gray-700 hover:text-brand-blue p-1.5 sm:p-2 rounded-full hover:bg-sky-50 transition relative" aria-label="Cart">
+                        <i class="fa-solid fa-bag-shopping text-base sm:text-xl"></i>
+                        <span id="cartCount" class="absolute top-0 right-0 bg-brand-red text-white text-[10px] sm:text-[11px] font-extrabold w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center shadow-md">0</span>
                     </button>
                 </div>
             </div>
@@ -124,26 +154,12 @@
 
         <div id="mobileMenu" class="hidden lg:hidden bg-white border-b border-gray-200 px-4 pt-2 pb-6 space-y-3 shadow-xl transition-all">
             <a href="{{ route('home') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Home</a>
-            <a href="{{ route('summer.drop') }}#new-in" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Summer Drop</a>
+            <a href="{{ route('summer.drop') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Summer Drop</a>
             <a href="{{ route('shop') }}" class="block py-2 text-base font-semibold text-brand-blue border-b border-gray-100">Shop</a>
             <a href="{{ route('collections') }}#collections" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Collections</a>
             <a href="{{ route('contact') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Contact</a>
             <a href="{{ route('about') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">About</a>
-            <div class="pt-2 flex items-center justify-between text-sm text-gray-600 border-t border-gray-100">
-                <span>Account Access:</span>
-                <div class="space-x-2">
-                    @if($isAuthenticatedUser && $currentUserName)
-                        <a href="{{ route('account') }}" class="text-xs font-bold text-brand-blue px-2 py-1">{{ $currentUserName }}</a>
-                        <form method="POST" action="{{ route('logout') }}" class="inline">
-                            @csrf
-                            <button type="submit" class="bg-red-500 text-white px-3 py-1 rounded-full text-xs font-bold">Logout</button>
-                        </form>
-                    @else
-                        <a href="{{ route('login') }}" class="text-xs font-bold text-gray-700 hover:text-brand-blue px-3 py-2 rounded-lg hover:bg-gray-100 transition">Sign In</a>
-                        <a href="{{ route('signup') }}" class="bg-brand-blue text-white px-3 py-1 rounded-full text-xs font-bold">Sign Up</a>
-                    @endif
-                </div>
-            </div>
+            
         </div>
 
         <div id="searchBar" class="hidden border-t border-gray-100 bg-sky-50 px-4 py-3 transition-all">
@@ -168,37 +184,32 @@
                     <div class="flex flex-wrap items-center gap-4 pt-2">
                         <a href="#all-products" class="bg-brand-dark text-white font-bold text-sm px-8 py-4 rounded-full hover:bg-orange-600 transition shadow-lg flex items-center gap-2">
                             <span>Shop Now</span>
-                            <i class="fa-solid fa-arrow-right text-xs"></i>
                         </a>
                         <a href="#new-arrivals" class="bg-white border border-gray-300 text-gray-800 font-bold text-sm px-8 py-4 rounded-full hover:bg-gray-50 transition shadow-sm">New Arrivals</a>
-                    </div>
-                    <div class="flex items-center gap-3 pt-4">
-                        <div class="flex -space-x-2 overflow-hidden">
-                            <img class="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100" alt="">
-                            <img class="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100" alt="">
-                            <img class="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100" alt="">
-                        </div>
-                        <p class="text-xs font-bold text-gray-700">Loved by 50,000+ customers worldwide</p>
                     </div>
                 </div>
 
                 <div class="lg:col-span-5 relative flex justify-center items-center">
-                    <div class="relative w-full max-w-sm h-[400px] flex items-center justify-center">
+                    <div class="orbit-wrapper relative w-full max-w-sm h-[400px] flex items-center justify-center">
                         <div class="absolute w-72 h-72 bg-orange-400/20 rounded-full blur-3xl"></div>
                         <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=600&q=80" alt="Model" class="w-full h-full object-cover rounded-3xl shadow-2xl">
-                        <div class="absolute -top-4 -left-4 bg-white p-3 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-3">
+                        
+                        <div style="--start-angle: -135deg;" class="orbit-card absolute z-20 bg-white p-3 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-3 w-max">
                             <img src="https://i.pinimg.com/736x/b3/42/a9/b342a9d2c39db0faea93598cc2a0d33d.jpg" class="w-12 h-12 object-cover rounded-xl bg-gray-50" alt="">
                             <div><p class="text-xs font-bold text-gray-900">Running Shoes</p><p class="text-xs font-black text-orange-500">$129.99</p></div>
                         </div>
-                        <div class="absolute top-8 -right-4 bg-white p-3 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-3">
+
+                        <div style="--start-angle: -35deg;" class="orbit-card absolute z-20 bg-white p-3 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-3 w-max">
                             <img src="https://i.pinimg.com/736x/87/4d/4a/874d4aa78601ae9c357ec4d1fef111f3.jpg" class="w-12 h-12 object-cover rounded-xl bg-gray-50" alt="">
                             <div><p class="text-xs font-bold text-gray-900">dress summer</p><p class="text-xs font-black text-orange-500">$199.99</p></div>
                         </div>
-                        <div class="absolute bottom-12 -left-6 bg-white p-3 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-3">
+
+                        <div style="--start-angle: 145deg;" class="orbit-card absolute z-20 bg-white p-3 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-3 w-max">
                             <img src="https://i.pinimg.com/736x/86/6b/f3/866bf30a165cc48791b9dc75e8af3e15.jpg" class="w-12 h-12 object-cover rounded-xl bg-gray-50" alt="">
                             <div><p class="text-xs font-bold text-gray-900">Sunglasses</p><p class="text-xs font-black text-orange-500">$99.99</p></div>
                         </div>
-                        <div class="absolute -bottom-4 right-4 bg-white p-3 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-3">
+
+                        <div style="--start-angle: 45deg;" class="orbit-card absolute z-20 bg-white p-3 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-3 w-max">
                             <img src="https://i.pinimg.com/736x/44/bc/58/44bc5819f0bff3ca431ef2a8665ae7ef.jpg" class="w-12 h-12 object-cover rounded-xl bg-gray-50" alt="">
                             <div><p class="text-xs font-bold text-gray-900">Hats</p><p class="text-xs font-black text-orange-500">$24.99</p></div>
                         </div>
@@ -296,7 +307,6 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div class="lg:col-span-7 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500 rounded-3xl p-8 sm:p-10 text-white relative overflow-hidden flex flex-col sm:flex-row items-center justify-between shadow-lg">
                 <div class="space-y-4 z-10 max-w-sm mb-6 sm:mb-0">
-                    <span class="bg-black/20 text-white text-xs font-bold uppercase px-3 py-1 rounded-full">Flash Sale</span>
                     <h3 class="text-3xl sm:text-4xl font-black tracking-tight">Up To 70% Off</h3>
                     <p class="text-xs text-orange-100 font-medium">Made with the finest materials and latest styles.</p>
                     <div class="flex items-center gap-2 pt-2">
@@ -313,7 +323,7 @@
                     </div>
                 </div>
                 <div class="relative z-10">
-                    <img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400" alt="Flash Sale Shoe" class="w-64 sm:w-72 object-contain transform -rotate-12 drop-shadow-2xl">
+                    <img src="https://i.pinimg.com/736x/d3/21/49/d32149c14dc443097278bc2ed1839017.jpg" alt="Flash Sale Shoe" class="w-64 sm:w-72 object-contain transform -rotate-12 drop-shadow-2xl">
                 </div>
             </div>
 
@@ -321,13 +331,12 @@
                 <div class="space-y-3 z-10">
                     <span class="text-xs font-bold text-orange-400 uppercase tracking-widest">New Collection</span>
                     <h3 class="text-3xl font-black tracking-tight">Summer 2026</h3>
-                    <p class="text-xs text-gray-400">Discover the latest trends and fresh styles designed for your wardrobe.</p>
                 </div>
                 <div class="relative z-10 mt-6">
                     <a href="#all-products" class="inline-block bg-white text-gray-900 font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-full hover:bg-orange-500 hover:text-white transition shadow">Shop Collection</a>
                 </div>
                 <div class="absolute inset-y-0 right-0 w-1/2 opacity-70">
-                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400" class="w-full h-full object-cover" alt="">
+                    <img src="https://i.pinimg.com/736x/cc/84/5a/cc845a302da3295b3951127c8f02a88d.jpg" class="w-full h-full object-cover" alt="">
                 </div>
             </div>
         </div>
@@ -364,12 +373,12 @@
                     <p class="text-xs text-gray-400 mb-3">Get the latest updates, offers and style tips.</p>
                     <form id="newsletterForm" class="flex items-center bg-gray-900 rounded-full border border-gray-800 p-1">
                         <input id="newsletterEmail" type="email" placeholder="Your email address" class="w-full bg-transparent text-xs text-white px-3 outline-none">
-                        <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-full text-xs font-bold transition">&rarr;</button>
+                        <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-full text-xs font-bold transition">→</button>
                     </form>
                 </div>
             </div>
             <div class="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500">
-                <p>&copy; 2026 CollectionTrend. All rights reserved.</p>
+                <p>© 2026 CollectionTrend. All rights reserved.</p>
                 <div class="flex space-x-6 mt-4 sm:mt-0">
                     <a href="#" class="hover:underline">Privacy Policy</a>
                     <a href="#" class="hover:underline">Terms & Conditions</a>
@@ -390,9 +399,9 @@
 
                 <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-bold">
                     <button type="button" data-step="cart" class="flow-step-btn px-4 py-2 rounded-full bg-[#0284C7] text-white shadow-xs transition">Shopping Cart</button>
-                    <span class="text-gray-300 hidden sm:inline">&rarr;</span>
+                    <span class="text-gray-300 hidden sm:inline">→</span>
                     <button type="button" data-step="checkout" class="flow-step-btn px-4 py-2 rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Checkout</button>
-                    <span class="text-gray-300 hidden sm:inline">&rarr;</span>
+                    <span class="text-gray-300 hidden sm:inline">→</span>
                     <button type="button" data-step="confirm" class="flow-step-btn px-4 py-2 rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Order Confirmation</button>
                     <button type="button" data-step="history" class="flow-step-btn px-4 py-2 rounded-full bg-[#FEF3C7] text-[#B45309] hover:bg-[#FDE68A] transition inline-flex items-center gap-1.5">
                         <i class="fa-solid fa-clock-rotate-left text-[11px]"></i>
@@ -529,7 +538,9 @@
             wishlist: 'ct_shop_wishlist_v1',
             ratings: 'ct_shop_ratings_v1',
             swatches: 'ct_shop_swatches_v1',
+            sizes: 'ct_shop_sizes_v1',
             orders: 'ct_shop_orders_v1',
+            stockOverrides: 'ct_shop_stock_overrides_v1',
         };
 
         const COLOR_OPTIONS = [
@@ -539,6 +550,8 @@
             { hex: '#F59E0B', name: 'Amber' },
             { hex: '#10B981', name: 'Emerald' },
         ];
+
+        const SIZE_OPTIONS = ['S', 'M', 'L', 'XL'];
 
         const INITIAL_NEW_ARRIVALS = @json($serverNewArrivals);
         const INITIAL_ALL_PRODUCTS = @json($serverAllProducts);
@@ -558,7 +571,12 @@
         let wishlist = loadJson(STORAGE_KEYS.wishlist, []);
         let ratings = loadJson(STORAGE_KEYS.ratings, {});
         let swatches = loadJson(STORAGE_KEYS.swatches, {});
+        let prodSizes = loadJson(STORAGE_KEYS.sizes, {});
         let orders = loadJson(STORAGE_KEYS.orders, []);
+
+        // ប្រើ stock ផ្ទាល់ពី Database ជាមូលដ្ឋាន ដើម្បីឲ្យ Shop និង Admin ដូចគ្នា ១០០%
+        let stockOverrides = {};
+        saveJson(STORAGE_KEYS.stockOverrides, stockOverrides);
 
         function loadJson(key, fallback) {
             try {
@@ -601,6 +619,73 @@
             return found ? found.name : 'Navy';
         }
 
+        function getOverrideKeyForProduct(prod) {
+            return `prod_${String(prod.id)}`;
+        }
+
+        function getEffectiveStock(prod) {
+            if (!prod) return null;
+            const prodKey = getOverrideKeyForProduct(prod);
+            if (Object.prototype.hasOwnProperty.call(stockOverrides, prodKey)) {
+                return Math.max(0, Number(stockOverrides[prodKey]));
+            }
+            if (Object.prototype.hasOwnProperty.call(stockOverrides, prod.uid)) {
+                return Math.max(0, Number(stockOverrides[prod.uid]));
+            }
+            if (prod.stock !== null && Number.isFinite(prod.stock)) {
+                return Math.max(0, prod.stock);
+            }
+            return null;
+        }
+
+        function getMaxStockForProduct(prodOrUid) {
+            const prod = typeof prodOrUid === 'string' ? productsMap.get(prodOrUid) : prodOrUid;
+            if (!prod) return null;
+            const eff = getEffectiveStock(prod);
+            if (eff !== null && Number.isFinite(eff)) return Math.max(0, eff);
+            if (prod.explicitOutOfStock) return 0;
+            return null;
+        }
+
+        function getTotalCartQtyForProductId(prodId) {
+            const cleanTarget = String(prodId ?? '').replace(/^(new_|all_|item_|prod_)/i, '');
+            return cart.reduce((sum, item) => {
+                const itemCleanId = String(item.id ?? item.uid ?? '').replace(/^(new_|all_|item_|prod_)/i, '');
+                return itemCleanId === cleanTarget ? sum + (Number(item.qty) || 0) : sum;
+            }, 0);
+        }
+
+        function isProductOutOfStock(prod) {
+            if (!prod) return false;
+            const effStock = getEffectiveStock(prod);
+            if (effStock !== null) {
+                return effStock <= 0;
+            }
+            return Boolean(prod.explicitOutOfStock);
+        }
+
+        function getStockBadgeInfo(prod) {
+            const out = isProductOutOfStock(prod);
+            if (out) {
+                return {
+                    label: 'OUT OF STOCK',
+                    cls: 'bg-red-600 text-white',
+                };
+            }
+            const rawBadge = String(prod.badge || '').trim();
+            const isGenericStatus = !rawBadge || /^(in\s*stock|out\s*of\s*stock|new)$/i.test(rawBadge);
+            if (isGenericStatus) {
+                return {
+                    label: 'IN STOCK',
+                    cls: 'bg-brand-dark text-white',
+                };
+            }
+            return {
+                label: rawBadge,
+                cls: 'bg-brand-dark text-white',
+            };
+        }
+
         function normalizeProduct(raw, prefix = 'item') {
             const id = String(raw.id ?? raw.uid ?? `${prefix}_${Math.random().toString(36).slice(2, 8)}`);
             const uid = `${prefix}_${id}`;
@@ -616,7 +701,19 @@
                 ? (rawImg.startsWith('storage') ? `/${rawImg}` : rawImg)
                 : 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=300';
 
-            const badge = raw.badge || (prefix === 'new' ? 'New' : 'In Stock');
+            const statusStr = String(raw.status ?? raw.stock_status ?? '').toLowerCase().trim();
+            const badgeStr = String(raw.badge ?? '').toLowerCase().trim();
+            const stockRaw = raw.stock ?? raw.quantity ?? raw.qty_available ?? null;
+            const stockNum = (stockRaw !== null && stockRaw !== '' && Number.isFinite(Number(stockRaw)))
+                ? Number(stockRaw)
+                : null;
+
+            const explicitOutOfStock = statusStr === 'out_of_stock'
+                || statusStr === 'out of stock'
+                || badgeStr === 'out of stock'
+                || badgeStr === 'out_of_stock';
+
+            const badge = raw.badge || (prefix === 'new' ? 'New' : 'IN STOCK');
             const category = raw.category || 'fashion';
             const categoryLower = String(category).toLowerCase().trim();
             const baseRating = Math.max(1, Math.min(5, Math.round(Number(raw.rating) || 5)));
@@ -634,6 +731,8 @@
                 categoryLower,
                 baseRating,
                 reviews,
+                stock: stockNum,
+                explicitOutOfStock,
             };
         }
 
@@ -653,6 +752,11 @@
 
         function getSelectedColor(uid) {
             return swatches[uid] || COLOR_OPTIONS[1].hex;
+        }
+
+        function getSelectedSize(uid) {
+            const sz = String(prodSizes[uid] || 'M').toUpperCase();
+            return SIZE_OPTIONS.includes(sz) ? sz : 'M';
         }
 
         function renderStarsHtml(uid, currentRating) {
@@ -676,7 +780,7 @@
         function renderSwatchesHtml(uid) {
             const activeColor = getSelectedColor(uid);
             return `
-                <div class="flex items-center gap-1.5 mb-2.5">
+                <div class="flex items-center gap-1.5 mb-2">
                     ${COLOR_OPTIONS.map((opt) => {
                         const selected = opt.hex.toLowerCase() === activeColor.toLowerCase();
                         return `
@@ -694,6 +798,25 @@
             `;
         }
 
+        function renderSizesHtml(uid) {
+            const activeSize = getSelectedSize(uid);
+            return `
+                <div class="flex items-center gap-1 mb-2.5 flex-wrap">
+                    ${SIZE_OPTIONS.map((sz) => {
+                        const selected = sz === activeSize;
+                        return `
+                            <button type="button"
+                                class="size-option-btn px-1.5 py-0.5 rounded text-[10px] font-extrabold border transition ${selected ? 'bg-brand-dark text-white border-brand-dark' : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-gray-400'}"
+                                data-uid="${uid}"
+                                data-size="${sz}">
+                                ${sz}
+                            </button>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
         function isFavorite(uid) {
             return wishlist.some((w) => w.uid === uid);
         }
@@ -703,20 +826,27 @@
             const currentRating = getEffectiveRating(prod);
             const isCustomRated = Boolean(ratings[prod.uid]);
             const displayReviews = prod.reviews + (isCustomRated ? 1 : 0);
+            const outOfStock = isProductOutOfStock(prod);
+            const badgeInfo = getStockBadgeInfo(prod);
+            const maxStock = getMaxStockForProduct(prod);
 
             const cardClass = isSlider
                 ? 'w-[175px] sm:w-[245px] bg-white rounded-3xl p-3 sm:p-4 shadow-sm border border-gray-100 flex flex-col justify-between group/card shrink-0'
                 : 'all-product-card bg-white rounded-3xl p-3 sm:p-4 shadow-sm border border-gray-100 flex flex-col justify-between group/card hover:shadow-md transition';
 
-            const btnClass = isSlider
-                ? 'add-to-cart-btn w-full py-2 bg-brand-dark text-white rounded-xl text-xs font-bold hover:bg-orange-500 transition flex items-center justify-center gap-1.5 shadow'
-                : 'add-to-cart-btn w-full py-2.5 bg-brand-dark text-white rounded-xl text-xs font-bold hover:bg-orange-500 transition flex items-center justify-center gap-1.5 shadow';
+            const btnClass = outOfStock
+                ? (isSlider
+                    ? 'w-full py-2 bg-gray-200 text-gray-500 rounded-xl text-xs font-bold cursor-not-allowed flex items-center justify-center gap-1.5'
+                    : 'w-full py-2.5 bg-gray-200 text-gray-500 rounded-xl text-xs font-bold cursor-not-allowed flex items-center justify-center gap-1.5')
+                : (isSlider
+                    ? 'add-to-cart-btn w-full py-2 bg-brand-dark text-white rounded-xl text-xs font-bold hover:bg-orange-500 transition flex items-center justify-center gap-1.5 shadow'
+                    : 'add-to-cart-btn w-full py-2.5 bg-brand-dark text-white rounded-xl text-xs font-bold hover:bg-orange-500 transition flex items-center justify-center gap-1.5 shadow');
 
             return `
                 <div class="${cardClass}" data-uid="${prod.uid}" data-category="${prod.categoryLower}">
                     <div class="relative overflow-hidden rounded-2xl bg-gray-100 mb-3 h-44 sm:h-56 w-full">
-                        <span class="absolute top-3 left-3 bg-brand-dark text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-full z-10 max-w-[110px] truncate">
-                            ${prod.badge}
+                        <span class="absolute top-3 left-3 ${badgeInfo.cls} text-[10px] font-black uppercase px-2.5 py-1 rounded-full z-10 max-w-[130px] truncate">
+                            ${badgeInfo.label}
                         </span>
                         <button type="button"
                             class="wishlist-toggle-btn absolute top-3 right-3 w-8 h-8 bg-white/90 hover:bg-white rounded-full flex items-center justify-center ${fav ? 'text-red-500' : 'text-gray-600 hover:text-red-500'} shadow transition z-10"
@@ -724,11 +854,14 @@
                             aria-label="Toggle favorite">
                             <i class="${fav ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
                         </button>
-                        <img src="${prod.image}" alt="${prod.name}" class="w-full h-full object-cover group-hover/card:scale-105 transition duration-500">
+                        <img src="${prod.image}" alt="${prod.name}" class="w-full h-full object-cover ${outOfStock ? 'opacity-75' : 'group-hover/card:scale-105'} transition duration-500">
                     </div>
 
                     <div>
-                        <p class="text-[10px] font-bold uppercase tracking-wider text-orange-500 mb-0.5 truncate">${prod.category}</p>
+                        <div class="flex items-center justify-between gap-1 mb-0.5">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-orange-500 truncate">${prod.category}</p>
+                            ${maxStock !== null ? `<span class="text-[10px] font-bold text-gray-400 shrink-0">${maxStock} left</span>` : ''}
+                        </div>
                         <h3 class="font-bold text-xs ${!isSlider ? 'sm:text-sm' : ''} text-gray-800 mb-1 truncate">${prod.name}</h3>
 
                         ${prod.oldPrice
@@ -740,6 +873,7 @@
                         }
 
                         ${renderSwatchesHtml(prod.uid)}
+                        ${renderSizesHtml(prod.uid)}
 
                         <div class="flex items-center gap-0.5 text-[11px] mb-3">
                             ${renderStarsHtml(prod.uid, currentRating)}
@@ -747,10 +881,16 @@
                         </div>
                     </div>
 
-                    <button type="button" class="${btnClass}" data-uid="${prod.uid}">
-                        <i class="fa-solid fa-cart-shopping"></i>
-                        <span>${isSlider ? 'Add' : 'Add to Cart'}</span>
-                    </button>
+                    ${outOfStock
+                        ? `<button type="button" disabled class="${btnClass}">
+                               <i class="fa-solid fa-ban"></i>
+                               <span>Out of Stock</span>
+                           </button>`
+                        : `<button type="button" class="${btnClass}" data-uid="${prod.uid}">
+                               <i class="fa-solid fa-cart-shopping"></i>
+                               <span>${isSlider ? 'Add' : 'Add to Cart'}</span>
+                           </button>`
+                    }
                 </div>
             `;
         }
@@ -765,7 +905,8 @@
             const q = searchQuery.trim().toLowerCase();
             if (!q) return true;
 
-            const haystack = `${prod.name} ${prod.category} ${prod.badge}`.toLowerCase();
+            const statusText = isProductOutOfStock(prod) ? 'out of stock' : 'in stock';
+            const haystack = `${prod.name} ${prod.category} ${prod.badge} ${statusText}`.toLowerCase();
             return haystack.includes(q);
         }
 
@@ -775,7 +916,10 @@
 
             const normalized = registerProducts(serverNewArrivalsList, 'new');
             const filtered = searchQuery.trim()
-                ? normalized.filter((p) => `${p.name} ${p.category} ${p.badge}`.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+                ? normalized.filter((p) => {
+                    const statusText = isProductOutOfStock(p) ? 'out of stock' : 'in stock';
+                    return `${p.name} ${p.category} ${p.badge} ${statusText}`.toLowerCase().includes(searchQuery.trim().toLowerCase());
+                })
                 : normalized;
 
             if (!filtered.length) {
@@ -954,10 +1098,51 @@
                 return;
             }
 
-            container.innerHTML = cart.map((item) => {
+            container.innerHTML = cart.map((item, idx) => {
                 const colorHex = item.color || '#0284C7';
                 const colorName = colorNameFromHex(colorHex);
-                return `<div class="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div class="flex items-center gap-4 min-w-0"><img src="${item.image}" alt="${item.name}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover bg-gray-100 shrink-0"><div class="min-w-0"><h4 class="font-extrabold text-sm sm:text-base text-gray-900 truncate">${item.name}</h4><p class="text-xs text-gray-500 mt-0.5">Color: <span class="font-semibold text-gray-700">${colorName}</span> • Unit: $${item.price.toFixed(2)}</p><p class="font-black text-base text-[#0284C7] mt-1">$${(item.price * item.qty).toFixed(2)}</p></div></div><div class="flex items-center justify-end gap-2.5 shrink-0"><div class="inline-flex items-center border border-gray-200 rounded-xl bg-white overflow-hidden"><button type="button" class="cart-qty-btn w-8 h-8 hover:bg-gray-100 text-gray-700 text-xs font-bold flex items-center justify-center" data-uid="${item.uid}" data-color="${colorHex}" data-delta="-1" aria-label="Decrease quantity">-</button><span class="w-8 text-center text-xs font-extrabold text-gray-900">${item.qty}</span><button type="button" class="cart-qty-btn w-8 h-8 hover:bg-gray-100 text-gray-700 text-xs font-bold flex items-center justify-center" data-uid="${item.uid}" data-color="${colorHex}" data-delta="1" aria-label="Increase quantity">+</button></div><button type="button" class="cart-remove-btn w-9 h-9 rounded-xl bg-red-50 hover:bg-red-100 text-red-500 flex items-center justify-center transition" data-uid="${item.uid}" data-color="${colorHex}" aria-label="Remove item"><i class="fa-solid fa-trash-can text-xs"></i></button></div></div>`;
+                const itemSize = getSelectedSizeValue(item.size);
+                const maxStock = getMaxStockForProduct(item.uid);
+                const totalForProduct = getTotalCartQtyForProductId(item.id ?? item.uid);
+                const atMaxStock = maxStock !== null && Number.isFinite(maxStock) && totalForProduct >= maxStock;
+
+                const sizeSelectHtml = SIZE_OPTIONS.map((sz) =>
+                    `<option value="${sz}" ${sz === itemSize ? 'selected' : ''}>${sz}</option>`
+                ).join('');
+
+                return `
+                    <div class="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-4 min-w-0">
+                            <img src="${item.image}" alt="${item.name}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover bg-gray-100 shrink-0">
+                            <div class="min-w-0">
+                                <h4 class="font-extrabold text-sm sm:text-base text-gray-900 truncate">${item.name}</h4>
+                                <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500 mt-1">
+                                    <span>Color: <strong class="text-gray-700">${colorName}</strong></span>
+                                    <span>•</span>
+                                    <label class="inline-flex items-center gap-1">
+                                        <span>Size:</span>
+                                        <select data-cart-idx="${idx}" class="cart-size-select border border-gray-200 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-gray-800 bg-gray-50 outline-none focus:border-[#0284C7]">
+                                            ${sizeSelectHtml}
+                                        </select>
+                                    </label>
+                                    <span>• Unit: $${item.price.toFixed(2)}</span>
+                                </div>
+                                ${maxStock !== null ? `<p class="text-[11px] font-semibold ${atMaxStock ? 'text-amber-600' : 'text-gray-400'} mt-0.5">Available stock: ${maxStock} (In cart: ${totalForProduct})</p>` : ''}
+                                <p class="font-black text-base text-[#0284C7] mt-1">$${(item.price * item.qty).toFixed(2)}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-end gap-2.5 shrink-0">
+                            <div class="inline-flex items-center border border-gray-200 rounded-xl bg-white overflow-hidden">
+                                <button type="button" class="cart-qty-btn w-8 h-8 hover:bg-gray-100 text-gray-700 text-xs font-bold flex items-center justify-center" data-cart-idx="${idx}" data-delta="-1" aria-label="Decrease quantity">-</button>
+                                <span class="w-8 text-center text-xs font-extrabold text-gray-900">${item.qty}</span>
+                                <button type="button" class="cart-qty-btn w-8 h-8 ${atMaxStock ? 'opacity-40 cursor-not-allowed bg-gray-50' : 'hover:bg-gray-100'} text-gray-700 text-xs font-bold flex items-center justify-center" ${atMaxStock ? 'disabled' : ''} data-cart-idx="${idx}" data-delta="1" aria-label="Increase quantity">+</button>
+                            </div>
+                            <button type="button" class="cart-remove-btn w-9 h-9 rounded-xl bg-red-50 hover:bg-red-100 text-red-500 flex items-center justify-center transition" data-cart-idx="${idx}" aria-label="Remove item">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
             }).join('');
 
             const { rawSubtotal, discountAmount, grandTotal } = getCartTotals();
@@ -973,6 +1158,11 @@
             }
         }
 
+        function getSelectedSizeValue(val) {
+            const up = String(val || 'M').toUpperCase();
+            return SIZE_OPTIONS.includes(up) ? up : 'M';
+        }
+
         function renderCheckoutView() {
             const summaryItems = document.getElementById('checkoutSummaryItems');
             const totalDisp = document.getElementById('checkoutTotalDisplay');
@@ -982,7 +1172,10 @@
                 totalDisp.textContent = '$0.00';
                 return;
             }
-            summaryItems.innerHTML = cart.map((item) => `<div class="flex items-center justify-between text-gray-700 py-1 border-b border-gray-50"><span class="truncate pr-2">${item.name} <strong class="text-gray-900">x${item.qty}</strong></span><span class="font-bold text-gray-900 shrink-0">$${(item.price * item.qty).toFixed(2)}</span></div>`).join('');
+            summaryItems.innerHTML = cart.map((item) => {
+                const sz = getSelectedSizeValue(item.size);
+                return `<div class="flex items-center justify-between text-gray-700 py-1 border-b border-gray-50"><span class="truncate pr-2">${item.name} <span class="text-gray-400 font-semibold">[${sz}]</span> <strong class="text-gray-900">x${item.qty}</strong></span><span class="font-bold text-gray-900 shrink-0">$${(item.price * item.qty).toFixed(2)}</span></div>`;
+            }).join('');
             const { grandTotal } = getCartTotals();
             totalDisp.textContent = `$${grandTotal.toFixed(2)}`;
         }
@@ -995,13 +1188,28 @@
 
             const prod = productsMap.get(uid);
             if (!prod) return;
+            if (isProductOutOfStock(prod)) {
+                showToast(`"${prod.name}" is Out of Stock`);
+                renderNewArrivals();
+                renderAllProducts();
+                return;
+            }
+
+            const maxStock = getMaxStockForProduct(prod);
+            const currentTotal = getTotalCartQtyForProductId(prod.id);
+            if (maxStock !== null && Number.isFinite(maxStock) && currentTotal >= maxStock) {
+                showToast(`Only ${maxStock} in stock for "${prod.name}"`);
+                return;
+            }
+
             const color = getSelectedColor(uid);
-            const existing = cart.find((c) => c.uid === uid && (c.color || '#0284C7') === color);
+            const size = getSelectedSize(uid);
+            const existing = cart.find((c) => c.uid === uid && (c.color || '#0284C7') === color && getSelectedSizeValue(c.size) === size);
             if (existing) existing.qty += 1;
-            else cart.push({ uid: prod.uid, name: prod.name, price: prod.price, image: prod.image, color, qty: 1 });
+            else cart.push({ uid: prod.uid, id: prod.id, name: prod.name, price: prod.price, image: prod.image, color, size, qty: 1 });
             saveJson(STORAGE_KEYS.cart, cart);
             updateCartBadges();
-            showToast(`Added "${prod.name}" to cart`);
+            showToast(`Added "${prod.name}" (${size}) to cart`);
         }
 
         function updateOrdersBadge() {
@@ -1021,7 +1229,7 @@
                 return;
             }
             const ord = lastConfirmedOrder;
-            box.innerHTML = `<div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl mx-auto"><i class="fa-solid fa-check"></i></div><div><span class="inline-block bg-sky-50 text-[#0284C7] font-black text-xs px-3 py-1 rounded-full mb-1">${ord.code}</span><h3 class="text-2xl font-black text-gray-900">Order Confirmed!</h3><p class="text-xs text-gray-500 mt-1">Thank you for your purchase. Your order has been saved to Order History.</p></div><div class="bg-[#F8FAFC] rounded-2xl p-4 text-left text-xs space-y-2 border border-gray-100"><div class="flex justify-between"><span class="text-gray-500">Customer:</span><span class="font-bold text-gray-900">${ord.customerName}</span></div><div class="flex justify-between"><span class="text-gray-500">Phone:</span><span class="font-bold text-gray-900">${ord.customerPhone}</span></div><div class="flex justify-between"><span class="text-gray-500">Address:</span><span class="font-bold text-gray-900">${ord.customerAddress}</span></div><div class="flex justify-between"><span class="text-gray-500">Items:</span><span class="font-bold text-gray-900">${ord.itemsCount}</span></div><div class="flex justify-between border-t border-gray-200 pt-2"><span class="font-bold text-gray-800">Grand Total:</span><span class="font-black text-[#0284C7] text-sm">$${Number(ord.total).toFixed(2)}</span></div></div><div class="flex flex-wrap justify-center gap-3 pt-2"><button id="goToHistoryBtn" type="button" class="px-5 py-2.5 rounded-xl bg-[#FEF3C7] text-[#B45309] font-extrabold text-xs hover:bg-[#FDE68A] transition">View Order History (${orders.length})</button><button id="continueShoppingFromConfirmBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gray-900 text-white font-bold text-xs hover:bg-gray-800 transition">Continue Shopping</button></div>`;
+            box.innerHTML = `<div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl mx-auto"><i class="fa-solid fa-check"></i></div><div><span class="inline-block bg-sky-50 text-[#0284C7] font-black text-xs px-3 py-1 rounded-full mb-1">${ord.code}</span><h3 class="text-2xl font-black text-gray-900">Order Confirmed!</h3><p class="text-xs text-gray-500 mt-1">Thank you for your purchase. Your order has been saved to Order History.</p></div><div class="bg-[#F8FAFC] rounded-2xl p-4 text-left text-xs space-y-2 border border-gray-100"><div class="flex justify-between"><span class="text-gray-500">Customer:</span><span class="font-bold text-gray-900">${ord.customerName}</span></div><div class="flex justify-between"><span class="text-gray-500">Phone:</span><span class="font-bold text-gray-900">${ord.customerPhone}</span></div><div class="flex justify-between"><span class="text-gray-500">Address:</span><span class="font-bold text-gray-900">${ord.customerAddress}</span></div><div class="flex justify-between"><span class="text-gray-500">Items:</span><span class="font-bold text-gray-900">${ord.itemsSummary || ord.itemsCount}</span></div><div class="flex justify-between border-t border-gray-200 pt-2"><span class="font-bold text-gray-800">Grand Total:</span><span class="font-black text-[#0284C7] text-sm">$${Number(ord.total).toFixed(2)}</span></div></div><div class="flex flex-wrap justify-center gap-3 pt-2"><button id="goToHistoryBtn" type="button" class="px-5 py-2.5 rounded-xl bg-[#FEF3C7] text-[#B45309] font-extrabold text-xs hover:bg-[#FDE68A] transition">View Order History (${orders.length})</button><button id="continueShoppingFromConfirmBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gray-900 text-white font-bold text-xs hover:bg-gray-800 transition">Continue Shopping</button></div>`;
             document.getElementById('goToHistoryBtn')?.addEventListener('click', () => setFlowStep('history'));
             document.getElementById('continueShoppingFromConfirmBtn')?.addEventListener('click', closeCheckoutFlow);
         }
@@ -1034,7 +1242,35 @@
                 container.innerHTML = `<div class="bg-white rounded-3xl p-10 text-center text-gray-500 text-xs space-y-2 border border-gray-100 shadow-xs"><i class="fa-solid fa-clock-rotate-left text-3xl text-gray-300"></i><p class="font-bold text-gray-700">No orders yet</p><p>Complete checkout to record orders here.</p></div>`;
                 return;
             }
-            container.innerHTML = [...orders].reverse().map((ord) => `<div class="bg-white border border-gray-100 rounded-3xl p-4 sm:p-5 shadow-xs space-y-2"><div class="flex items-center justify-between"><span class="font-black text-xs text-[#0284C7] bg-sky-50 px-3 py-1 rounded-full">${ord.code}</span><span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-0.5 rounded-full">Confirmed • ${ord.date}</span></div><div class="text-xs text-gray-700"><span class="font-bold">${ord.customerName}</span> • ${ord.customerPhone}</div><p class="text-xs text-gray-500">${ord.customerAddress}</p><div class="border-t border-gray-100 pt-2 flex items-center justify-between text-xs"><span class="text-gray-600">${ord.itemsCount} item(s)</span><span class="font-black text-gray-900 text-sm">$${Number(ord.total).toFixed(2)}</span></div></div>`).join('');
+            container.innerHTML = [...orders].reverse().map((ord) => `<div class="bg-white border border-gray-100 rounded-3xl p-4 sm:p-5 shadow-xs space-y-2"><div class="flex items-center justify-between"><span class="font-black text-xs text-[#0284C7] bg-sky-50 px-3 py-1 rounded-full">${ord.code}</span><span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-0.5 rounded-full">Confirmed • ${ord.date}</span></div><div class="text-xs text-gray-700"><span class="font-bold">${ord.customerName}</span> • ${ord.customerPhone}</div><p class="text-xs text-gray-500">${ord.customerAddress}</p><div class="border-t border-gray-100 pt-2 flex items-center justify-between text-xs"><span class="text-gray-600">${ord.itemsSummary || (ord.itemsCount + ' item(s)')}</span><span class="font-black text-gray-900 text-sm">$${Number(ord.total).toFixed(2)}</span></div></div>`).join('');
+        }
+
+        function applyServerUpdatedProducts(updatedProducts) {
+            if (!Array.isArray(updatedProducts)) return;
+            updatedProducts.forEach((up) => {
+                const nextStock = Math.max(0, Number(up.stock ?? 0));
+                const pid = String(up.id);
+                const nextStatus = nextStock <= 0 ? 'out_of_stock' : 'active';
+
+                serverNewArrivalsList.forEach((p) => {
+                    if (String(p.id) === pid) {
+                        p.stock = nextStock;
+                        p.status = nextStatus;
+                    }
+                });
+                serverAllProductsList.forEach((p) => {
+                    if (String(p.id) === pid) {
+                        p.stock = nextStock;
+                        p.status = nextStatus;
+                    }
+                });
+                [...productsMap.values()].forEach((p) => {
+                    if (String(p.id) === pid) {
+                        p.stock = nextStock;
+                        p.explicitOutOfStock = nextStock <= 0;
+                    }
+                });
+            });
         }
 
         async function validateAndPlaceOrder() {
@@ -1061,7 +1297,19 @@
 
             const { grandTotal } = getCartTotals();
             const itemsCount = cart.reduce((s, i) => s + i.qty, 0);
+            const payloadItems = cart.map((item) => {
+                const prod = productsMap.get(item.uid);
+                const cleanId = String(item.id ?? prod?.id ?? '').replace(/^(new_|all_|item_|prod_)/i, '');
+                return {
+                    id: /^\d+$/.test(cleanId) ? Number(cleanId) : (item.id ?? prod?.id ?? null),
+                    name: item.name,
+                    size: getSelectedSizeValue(item.size),
+                    qty: Number(item.qty) || 1,
+                };
+            });
+            const itemsSummary = cart.map((item) => `${item.name} [${getSelectedSizeValue(item.size)}] (x${item.qty})`).join(', ');
 
+            let checkoutOk = false;
             try {
                 const response = await fetch(CHECKOUT_API_URL, {
                     method: 'POST',
@@ -1074,8 +1322,10 @@
                         customer_name: nameVal,
                         customer_phone: phoneVal,
                         customer_address: addrVal,
+                        items_summary: itemsSummary,
                         items_count: itemsCount,
                         total: Number(grandTotal.toFixed(2)),
+                        items: payloadItems,
                     }),
                 });
 
@@ -1083,12 +1333,23 @@
                     requireAuthForPurchase('place an order');
                     return;
                 }
+
+                const data = await response.json().catch(() => null);
+                if (response.ok && data && data.status) {
+                    checkoutOk = true;
+                    applyServerUpdatedProducts(data.updated_products);
+                }
             } catch {}
+
+            if (!checkoutOk) {
+                showToast('Could not save order to database. Please try again.');
+                return;
+            }
 
             const code = formatOrderCode(orders.length);
             const newOrder = {
                 code, customerName: nameVal, customerPhone: phoneVal, customerAddress: addrVal,
-                itemsCount, total: Number(grandTotal.toFixed(2)), date: new Date().toLocaleDateString('en-CA'),
+                itemsCount, itemsSummary, total: Number(grandTotal.toFixed(2)), date: new Date().toLocaleDateString('en-CA'),
             };
             orders.push(newOrder);
             saveJson(STORAGE_KEYS.orders, orders);
@@ -1102,6 +1363,8 @@
             saveJson(STORAGE_KEYS.cart, cart);
             updateCartBadges();
             updateOrdersBadge();
+            renderNewArrivals();
+            renderAllProducts();
             setFlowStep('confirm');
             showToast(`Order ${code} confirmed!`);
         }
@@ -1119,7 +1382,14 @@
                 container.innerHTML = `<div class="text-center py-10 text-gray-500 text-xs space-y-2"><i class="fa-regular fa-heart text-3xl text-gray-300"></i><p class="font-bold text-gray-700">No favorite items yet</p><p>Tap the heart icon on any product to save it here.</p></div>`;
                 return;
             }
-            container.innerHTML = wishlist.map((item) => `<div class="flex items-center gap-3 bg-gray-50 rounded-2xl p-3 border border-gray-100"><img src="${item.image}" alt="${item.name}" class="w-14 h-14 rounded-xl object-cover shrink-0"><div class="flex-1 min-w-0"><h4 class="text-xs font-bold text-gray-900 truncate">${item.name}</h4><p class="text-xs font-black text-orange-500">$${Number(item.price).toFixed(2)}</p></div><button type="button" class="wishlist-move-cart-btn px-3 py-1.5 rounded-xl bg-brand-dark text-white text-[11px] font-bold hover:bg-orange-500 transition" data-uid="${item.uid}">Add Cart</button><button type="button" class="wishlist-remove-btn text-gray-400 hover:text-red-500 p-1.5" data-uid="${item.uid}" aria-label="Remove favorite"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
+            container.innerHTML = wishlist.map((item) => {
+                const prod = productsMap.get(item.uid);
+                const out = prod ? isProductOutOfStock(prod) : false;
+                return `<div class="flex items-center gap-3 bg-gray-50 rounded-2xl p-3 border border-gray-100"><img src="${item.image}" alt="${item.name}" class="w-14 h-14 rounded-xl object-cover shrink-0"><div class="flex-1 min-w-0"><h4 class="text-xs font-bold text-gray-900 truncate">${item.name}</h4><p class="text-xs font-black text-orange-500">$${Number(item.price).toFixed(2)}</p></div>${out
+                    ? `<span class="px-2.5 py-1.5 rounded-xl bg-red-100 text-red-600 text-[10px] font-black uppercase">Out of Stock</span>`
+                    : `<button type="button" class="wishlist-move-cart-btn px-3 py-1.5 rounded-xl bg-brand-dark text-white text-[11px] font-bold hover:bg-orange-500 transition" data-uid="${item.uid}">Add Cart</button>`
+                }<button type="button" class="wishlist-remove-btn text-gray-400 hover:text-red-500 p-1.5" data-uid="${item.uid}" aria-label="Remove favorite"><i class="fa-solid fa-xmark"></i></button></div>`;
+            }).join('');
         }
 
         function toggleWishlist(uid) {
@@ -1146,6 +1416,14 @@
         function setProductSwatch(uid, color) {
             swatches[uid] = color;
             saveJson(STORAGE_KEYS.swatches, swatches);
+            renderNewArrivals();
+            renderAllProducts();
+        }
+
+        function setProductSize(uid, size) {
+            const val = getSelectedSizeValue(size);
+            prodSizes[uid] = val;
+            saveJson(STORAGE_KEYS.sizes, prodSizes);
             renderNewArrivals();
             renderAllProducts();
         }
@@ -1214,7 +1492,9 @@
             const starBtn = e.target.closest('.rating-star');
             if (starBtn) { const uid = starBtn.getAttribute('data-uid'); const star = starBtn.getAttribute('data-star'); if (uid && star) setProductRating(uid, star); return; }
             const swatchBtn = e.target.closest('.color-swatch');
-            if (swatchBtn) { const uid = swatchBtn.getAttribute('data-uid'); const color = swatchBtn.getAttribute('data-color'); if (uid && color) setProductSwatch(uid, color); }
+            if (swatchBtn) { const uid = swatchBtn.getAttribute('data-uid'); const color = swatchBtn.getAttribute('data-color'); if (uid && color) { setProductSwatch(uid, color); } return; }
+            const sizeBtn = e.target.closest('.size-option-btn');
+            if (sizeBtn) { const uid = sizeBtn.getAttribute('data-uid'); const size = sizeBtn.getAttribute('data-size'); if (uid && size) setProductSize(uid, size); }
         });
 
         document.getElementById('applyPromoBtn')?.addEventListener('click', () => {
@@ -1245,16 +1525,35 @@
             setFlowStep('checkout');
         });
 
+        document.getElementById('cartItemsContainer')?.addEventListener('change', (e) => {
+            const sel = e.target.closest('.cart-size-select');
+            if (!sel) return;
+            const idx = Number(sel.getAttribute('data-cart-idx'));
+            if (Number.isInteger(idx) && cart[idx]) {
+                cart[idx].size = getSelectedSizeValue(sel.value);
+                saveJson(STORAGE_KEYS.cart, cart);
+                renderCartView();
+            }
+        });
+
         document.getElementById('cartItemsContainer')?.addEventListener('click', (e) => {
             const qtyBtn = e.target.closest('.cart-qty-btn');
             if (qtyBtn) {
-                const uid = qtyBtn.getAttribute('data-uid');
-                const color = qtyBtn.getAttribute('data-color') || '#0284C7';
+                const idx = Number(qtyBtn.getAttribute('data-cart-idx'));
                 const delta = Number(qtyBtn.getAttribute('data-delta')) || 0;
-                const item = cart.find((c) => c.uid === uid && (c.color || '#0284C7') === color);
+                const item = Number.isInteger(idx) ? cart[idx] : null;
                 if (item) {
+                    if (delta > 0) {
+                        const maxStock = getMaxStockForProduct(item.uid);
+                        const totalForProduct = getTotalCartQtyForProductId(item.id ?? item.uid);
+                        if (maxStock !== null && Number.isFinite(maxStock) && totalForProduct >= maxStock) {
+                            showToast(`Maximum stock reached (${maxStock} available)`);
+                            renderCartView();
+                            return;
+                        }
+                    }
                     item.qty += delta;
-                    if (item.qty <= 0) cart = cart.filter((c) => !(c.uid === uid && (c.color || '#0284C7') === color));
+                    if (item.qty <= 0) cart.splice(idx, 1);
                     saveJson(STORAGE_KEYS.cart, cart);
                     renderCartView();
                 }
@@ -1262,11 +1561,12 @@
             }
             const remBtn = e.target.closest('.cart-remove-btn');
             if (remBtn) {
-                const uid = remBtn.getAttribute('data-uid');
-                const color = remBtn.getAttribute('data-color') || '#0284C7';
-                cart = cart.filter((c) => !(c.uid === uid && (c.color || '#0284C7') === color));
-                saveJson(STORAGE_KEYS.cart, cart);
-                renderCartView();
+                const idx = Number(remBtn.getAttribute('data-cart-idx'));
+                if (Number.isInteger(idx) && cart[idx]) {
+                    cart.splice(idx, 1);
+                    saveJson(STORAGE_KEYS.cart, cart);
+                    renderCartView();
+                }
             }
         });
 
