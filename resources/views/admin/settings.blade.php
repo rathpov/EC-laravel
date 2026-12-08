@@ -119,21 +119,7 @@
             <div class="space-y-1.5">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Growth & Store</p>
 
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.marketing') ? route('admin.marketing') : url('/admin/marketing') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
-                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs">
-                        <i class="fa-solid fa-bullhorn"></i>
-                    </span>
-                    <span>Marketing</span>
-                </a>
-
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.discounts') ? route('admin.discounts') : url('/admin/discounts') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
-                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs">
-                        <i class="fa-solid fa-tags"></i>
-                    </span>
-                    <span>Discounts</span>
-                </a>
+                
 
                 <!-- Active Link: Settings -->
                 <a href="{{ \Illuminate\Support\Facades\Route::has('admin.settings') ? route('admin.settings') : url('/admin/settings') }}"

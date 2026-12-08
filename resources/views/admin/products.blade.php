@@ -49,20 +49,16 @@
         <div class="space-y-7 overflow-y-auto pr-1">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 backdrop-blur-md flex items-center justify-center shadow-lg">
-                        <i class="fa-solid fa-crown text-amber-300 text-lg"></i>
-                    </div>
+                    
                     <div>
                         <div class="flex items-center gap-1.5">
                             <span class="font-extrabold text-base tracking-tight text-white">CollectionTrend</span>
-                            <span class="text-[9px] font-black uppercase tracking-wider bg-amber-400 text-slate-900 px-1.5 py-0.5 rounded-md">PRO</span>
+                            
                         </div>
-                        <p class="text-xs text-indigo-200/90 mt-0.5">Welcome back, {{ $adminGreetingName }}</p>
+                        
                     </div>
                 </div>
-                <button id="closeSidebarBtn" type="button" class="lg:hidden w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white" aria-label="Close sidebar">
-                    <i class="fa-solid fa-xmark text-sm"></i>
-                </button>
+                
             </div>
 
             <div class="space-y-1.5">
@@ -103,15 +99,7 @@
             <div class="space-y-1.5">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Growth & Store</p>
 
-                <a href="{{ route('admin.marketing') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
-                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-bullhorn"></i></span>
-                    <span>Marketing</span>
-                </a>
-
-                <a href="{{ route('admin.discounts') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
-                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-tags"></i></span>
-                    <span>Discounts</span>
-                </a>
+                
 
                 <a href="{{ route('admin.settings') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
                     <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-sliders"></i></span>

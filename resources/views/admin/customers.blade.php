@@ -4,13 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Customers Management — Collection Trend</title>
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <script>
@@ -35,87 +32,156 @@
         ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     </style>
 </head>
-<body class="bg-[#F4F6FB] text-slate-800 antialiased flex h-screen overflow-hidden">
+<body class="bg-[#F5F7FF] text-slate-800 antialiased flex h-screen overflow-hidden">
 
     @php
-        $products = $products ?? (class_exists(\App\Models\Product::class) ? \App\Models\Product::orderByDesc('id')->get() : collect());
-        $totalProductsCount = is_countable($products) ? count($products) : 0;
-        $adminGreetingName = auth()->user()->name ?? session('user_name') ?? 'Admin';
+        $adminGreetingName = session('user_name') ?? auth()->user()->name ?? 'Admin';
         $adminAvatar = session('user_avatar') ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120';
 
-        $dbOrdersCount = (\Illuminate\Support\Facades\Schema::hasTable('orders') && class_exists(\App\Models\Order::class))
-            ? \App\Models\Order::count()
-            : 12;
+        $allOrdersCollection = class_exists(\App\Models\Order::class) ? \App\Models\Order::latest()->get() : collect();
+        $ordersCount = $allOrdersCollection->count();
+
+        $rawUsers = isset($customers)
+            ? collect($customers)
+            : (class_exists(\App\Models\User::class)
+                ? \App\Models\User::latest()->get()
+                : collect());
+
+        $now = now();
+        $sevenDaysAgo = $now->copy()->subDays(7);
+        $thirtyDaysAgo = $now->copy()->subDays(30);
+
+        $registeredCustomers = $rawUsers->values()->map(function ($u, $idx) use ($allOrdersCollection, $sevenDaysAgo, $thirtyDaysAgo) {
+            $name = is_array($u) ? ($u['name'] ?? 'Customer') : ($u->name ?? 'Customer');
+            $email = is_array($u) ? ($u['email'] ?? '-') : ($u->email ?? '-');
+            $phone = is_array($u) ? ($u['phone'] ?? '-') : ($u->phone ?? '-');
+            $address = is_array($u) ? ($u['address'] ?? '-') : ($u->address ?? '-');
+            $rawId = is_array($u) ? ($u['id'] ?? ($idx + 1)) : ($u->id ?? ($idx + 1));
+
+            $createdAtObj = is_array($u)
+                ? (!empty($u['created_at']) ? \Illuminate\Support\Carbon::parse($u['created_at']) : null)
+                : ($u->created_at ?? null);
+
+            $updatedAtObj = is_array($u)
+                ? (!empty($u['updated_at']) ? \Illuminate\Support\Carbon::parse($u['updated_at']) : null)
+                : ($u->updated_at ?? null);
+
+            $userOrders = $allOrdersCollection->filter(function ($o) use ($name, $email) {
+                $oName = strtolower(trim((string) ($o->customer_name ?? '')));
+                $uName = strtolower(trim((string) $name));
+                $oEmail = strtolower(trim((string) ($o->customer_email ?? '')));
+                $uEmail = strtolower(trim((string) $email));
+                return ($uName !== '' && $oName === $uName) || ($uEmail !== '' && $oEmail !== '' && $oEmail === $uEmail);
+            });
+
+            $ordersList = $userOrders->map(function ($o) {
+                return [
+                    'order_code' => $o->order_code ?? ('#ORD' . $o->id),
+                    'total'      => (float) ($o->total ?? 0),
+                    'status'     => $o->status ?? 'Processing',
+                    'items'      => $o->items_summary ?: (($o->items_count ?? 1) . ' item(s)'),
+                    'date'       => optional($o->created_at)->format('M d, Y') ?? '-',
+                ];
+            })->values()->all();
+
+            $totalOrdersCount = count($ordersList);
+            $totalSpent = round($userOrders->sum(fn($o) => (float) ($o->total ?? 0)), 2);
+
+            $recentOrder = $userOrders->first(function ($o) use ($sevenDaysAgo) {
+                return $o->created_at && $o->created_at->gte($sevenDaysAgo);
+            });
+
+            $isActiveThisWeek = (bool) $recentOrder
+                || ($updatedAtObj && $updatedAtObj->gte($sevenDaysAgo))
+                || ($createdAtObj && $createdAtObj->gte($sevenDaysAgo));
+
+            $isNewSignup = $createdAtObj ? $createdAtObj->gte($thirtyDaysAgo) : false;
+
+            $parts = preg_split('/\s+/', trim((string) $name));
+            $initials = strtoupper(
+                substr($parts[0] ?? 'C', 0, 1) .
+                (isset($parts[1]) ? substr($parts[1], 0, 1) : substr($parts[0] ?? 'U', 1, 1))
+            );
+
+            return [
+                'id'           => $rawId,
+                'code'         => '#CUS-' . str_pad((string) $rawId, 3, '0', STR_PAD_LEFT),
+                'name'         => $name,
+                'email'        => $email,
+                'phone'        => $phone,
+                'address'      => $address,
+                'initials'     => $initials ?: 'CU',
+                'orders_count' => $totalOrdersCount,
+                'total_spent'  => $totalSpent,
+                'joined_date'  => $createdAtObj ? $createdAtObj->format('M d, Y') : 'Recently',
+                'active_week'  => $isActiveThisWeek,
+                'new_signup'   => $isNewSignup,
+                'orders'       => $ordersList,
+            ];
+        })->values()->all();
+
+        $totalCustomersCount = count($registeredCustomers);
+        $activeThisWeekCount = collect($registeredCustomers)->where('active_week', true)->count();
+        $newSignupsCount = collect($registeredCustomers)->where('new_signup', true)->count();
+        $repeatBuyersCount = collect($registeredCustomers)->filter(fn($c) => ($c['orders_count'] ?? 0) >= 2)->count();
+        $repeatRate = $totalCustomersCount > 0
+            ? number_format(($repeatBuyersCount / $totalCustomersCount) * 100, 1) . '%'
+            : '0.0%';
     @endphp
 
-    <!-- Mobile Sidebar Backdrop -->
     <div id="mobileSidebarBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden lg:hidden"></div>
 
     <!-- 1. Sidebar Navigation -->
     <aside id="sidebarDrawer" class="fixed lg:static inset-y-0 left-0 z-50 w-72 bg-gradient-to-b from-[#1E1B4B] via-[#312E81] to-[#4338CA] text-white flex flex-col justify-between p-5 shadow-2xl transform -translate-x-full lg:translate-x-0 transition-transform duration-300 shrink-0">
         <div class="space-y-7 overflow-y-auto pr-1">
-            <!-- Brand Header -->
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
+                    
                     <div>
                         <div class="flex items-center gap-1.5">
                             <span class="font-extrabold text-base tracking-tight text-white">CollectionTrend</span>
+                            
                         </div>
+                       
                     </div>
                 </div>
-                <button id="closeSidebarBtn" type="button" class="lg:hidden w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white" aria-label="Close sidebar">
-                    <i class="fa-solid fa-xmark text-sm"></i>
-                </button>
+                
             </div>
 
-            <!-- Menu Section -->
             <div class="space-y-1.5">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Main Menu</p>
 
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.dashboard') ? route('admin.dashboard') : url('/admin/dashboard') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
-                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs">
-                        <i class="fa-solid fa-chart-pie"></i>
-                    </span>
+                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-chart-pie"></i></span>
                     <span>Dashboard</span>
                 </a>
 
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.products') ? route('admin.products') : url('/admin/products') }}"
-                   class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                <a href="{{ route('admin.products') }}" class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
                     <div class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs">
-                            <i class="fa-solid fa-box-open"></i>
-                        </span>
+                        <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-box-open"></i></span>
                         <span>Products</span>
                     </div>
-                    <span class="bg-white/15 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">{{ $totalProductsCount }}</span>
+                    <span class="bg-white/15 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">{{ class_exists(\App\Models\Product::class) ? \App\Models\Product::count() : 0 }}</span>
                 </a>
 
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.orders') ? route('admin.orders') : url('/admin/orders') }}"
-                   class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                <a href="{{ route('admin.orders') }}" class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
                     <div class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs">
-                            <i class="fa-solid fa-bag-shopping"></i>
-                        </span>
+                        <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-bag-shopping"></i></span>
                         <span>Orders</span>
                     </div>
-                    <span class="bg-rose-500 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm">{{ $dbOrdersCount }}</span>
+                    <span class="bg-rose-500 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm">{{ $ordersCount }}</span>
                 </a>
 
-                <!-- Active Link: Customers -->
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.customers') ? route('admin.customers') : url('/admin/customers') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-white text-indigo-950 font-bold text-sm shadow-md transition">
-                    <span class="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs">
-                        <i class="fa-solid fa-users"></i>
-                    </span>
-                    <span>Customers</span>
+                <a href="{{ route('admin.customers') }}" class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-white text-indigo-950 font-bold text-sm shadow-md transition">
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs"><i class="fa-solid fa-users"></i></span>
+                        <span>Customers</span>
+                    </div>
+                    <span id="sidebarCustomersBadge" class="bg-indigo-600 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm">{{ $totalCustomersCount }}</span>
                 </a>
 
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.analytics') ? route('admin.analytics') : url('/admin/analytics') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
-                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs">
-                        <i class="fa-solid fa-arrow-trend-up"></i>
-                    </span>
+                <a href="{{ route('admin.analytics') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-trend-up"></i></span>
                     <span>Analytics</span>
                 </a>
             </div>
@@ -123,32 +189,14 @@
             <div class="space-y-1.5">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Growth & Store</p>
 
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.marketing') ? route('admin.marketing') : url('/admin/marketing') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
-                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs">
-                        <i class="fa-solid fa-bullhorn"></i>
-                    </span>
-                    <span>Marketing</span>
-                </a>
+                
 
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.discounts') ? route('admin.discounts') : url('/admin/discounts') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
-                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs">
-                        <i class="fa-solid fa-tags"></i>
-                    </span>
-                    <span>Discounts</span>
-                </a>
-
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.settings') ? route('admin.settings') : url('/admin/settings') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
-                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs">
-                        <i class="fa-solid fa-sliders"></i>
-                    </span>
+                <a href="{{ route('admin.settings') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
+                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-sliders"></i></span>
                     <span>Settings</span>
                 </a>
 
-                <a href="{{ \Illuminate\Support\Facades\Route::has('shop') ? route('shop') : url('/shop') }}"
-                   class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm transition border border-white/10 mt-2">
+                <a href="{{ route('shop') }}" class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm transition border border-white/10 mt-2">
                     <div class="flex items-center gap-3">
                         <i class="fa-solid fa-store text-amber-300 text-xs"></i>
                         <span>Live Storefront</span>
@@ -158,8 +206,7 @@
             </div>
         </div>
 
-        <!-- Upgrade Card -->
-        <div class="mt-4 bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-4 relative overflow-hidden">
+        <div class="mt-4 bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-4">
             <div class="flex items-center gap-2 text-amber-300 text-xs font-extrabold uppercase tracking-wider mb-1">
                 <i class="fa-solid fa-sparkles"></i>
                 <span>Enterprise Suite</span>
@@ -175,287 +222,423 @@
 
     <!-- 2. Main Content Area -->
     <div class="flex-1 flex flex-col h-screen overflow-y-auto">
-
-        <!-- Top Navbar -->
-        <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-slate-200/70 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
+        <!-- Top Bar -->
+        <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200/70 px-4 sm:px-8 py-3 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 shrink-0">
                 <button id="openSidebarBtn" type="button" class="lg:hidden w-10 h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition" aria-label="Open menu">
                     <i class="fa-solid fa-bars text-sm"></i>
                 </button>
                 <div>
-                    <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Customers Management</h1>
+                    <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight">Customers Management</h1>
                     <p class="text-[11px] text-slate-500 hidden sm:block">Directory, loyalty insights & order history</p>
                 </div>
             </div>
 
-            <!-- Search Input -->
             <div class="flex-1 max-w-md hidden md:block">
-                <div class="relative group">
-                    <i class="fa-solid fa-magnifying-glass text-slate-400 group-focus-within:text-indigo-600 text-xs absolute left-4 top-1/2 -translate-y-1/2 transition"></i>
-                    <input id="customerSearchInput" type="text" placeholder="Search customers by name, email, or ID..."
-                           class="w-full bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-indigo-300 rounded-2xl pl-10 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 outline-none transition">
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-4 top-1/2 -translate-y-1/2"></i>
+                    <input id="topCustomerSearch" type="text" placeholder="Search customers by name, email, or ID..."
+                           class="w-full bg-slate-100/80 focus:bg-white border border-transparent focus:border-indigo-300 rounded-full pl-10 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 outline-none transition">
                 </div>
             </div>
 
-            <!-- Right Controls -->
-            <div class="flex items-center gap-2.5 sm:gap-3">
-                <a href="{{ \Illuminate\Support\Facades\Route::has('admin.products.create') ? route('admin.products.create') : url('/admin/products/create') }}"
-                   class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm shadow-indigo-600/20 transition">
+            <div class="flex items-center gap-3 shrink-0">
+                <a href="{{ route('admin.products') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-extrabold shadow-sm shadow-indigo-500/25 transition">
                     <i class="fa-solid fa-plus text-[11px]"></i>
                     <span>Add Product</span>
                 </a>
 
-                <button type="button" class="w-10 h-10 rounded-2xl bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 flex items-center justify-center relative transition" aria-label="Notifications">
+                <button type="button" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition relative" aria-label="Notifications">
                     <i class="fa-regular fa-bell text-sm"></i>
-                    <span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
                 </button>
 
-                <div class="flex items-center gap-2.5 pl-2 border-l border-slate-200">
-                    <img src="{{ $adminAvatar }}" alt="{{ $adminGreetingName }}" class="w-10 h-10 rounded-2xl object-cover ring-2 ring-indigo-100">
-                    <div class="hidden xl:block text-left leading-tight">
-                        <p class="text-xs font-bold text-slate-900">{{ $adminGreetingName }}</p>
+                <div class="hidden sm:flex items-center gap-2.5 pl-1">
+                    <img src="{{ $adminAvatar }}" alt="{{ $adminGreetingName }}" class="w-9 h-9 rounded-full object-cover ring-2 ring-indigo-100">
+                    <div class="leading-tight">
+                        <p class="text-xs font-extrabold text-slate-900">{{ $adminGreetingName }}</p>
                         <p class="text-[10px] text-slate-400 font-medium">Store Administrator</p>
                     </div>
                 </div>
             </div>
         </header>
 
-        <!-- Main Body -->
-        <main class="p-4 sm:p-8 space-y-6 max-w-[1440px] w-full mx-auto">
-
-            <!-- Hero Banner -->
-            <section class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0F172A] via-[#1E1B4B] to-[#3730A3] text-white p-6 sm:p-8 shadow-soft">
-                <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none"></div>
-                <div class="absolute right-24 -bottom-20 w-56 h-56 rounded-full bg-amber-400/15 blur-3xl pointer-events-none"></div>
-
-                <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                    <div class="space-y-2.5 max-w-2xl">
-                        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">
-                            <span class="text-amber-300">Customer Directory & Insights</span>
-                        </h2>
-                        <div class="flex flex-wrap items-center gap-3 pt-2">
-                            <button type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-lg transition">
-                                <i class="fa-solid fa-file-export"></i>
-                                <span>Export Customer CSV</span>
-                            </button>
-                            <a href="{{ \Illuminate\Support\Facades\Route::has('admin.orders') ? route('admin.orders') : url('/admin/orders') }}"
-                               class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs transition">
-                                <i class="fa-solid fa-receipt"></i>
-                                <span>View All Orders</span>
-                            </a>
-                        </div>
+        <main class="p-4 sm:p-7 space-y-5 max-w-[1440px] w-full mx-auto pb-12">
+            <!-- Hero Banner Card (Matching Reference Image) -->
+            <section class="relative rounded-3xl bg-gradient-to-r from-[#1E1B4B] via-[#2E2A72] to-[#3B3596] px-6 sm:px-8 py-6 sm:py-7 overflow-hidden shadow-card">
+                <div class="relative z-10 max-w-xl space-y-4">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-400 tracking-tight">Customer Directory & Insights</h2>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-sm transition">
+                            <i class="fa-solid fa-file-arrow-down text-xs"></i>
+                            <span>Export Customer CSV</span>
+                        </button>
+                        <a href="{{ route('admin.orders') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold transition">
+                            <i class="fa-regular fa-clipboard text-xs"></i>
+                            <span>View All Orders</span>
+                        </a>
                     </div>
                 </div>
             </section>
 
-            <!-- KPI Metric Cards -->
-            <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                <div class="bg-white rounded-3xl p-5 border border-slate-100 shadow-card hover:shadow-soft transition">
-                    <div class="flex items-center justify-between mb-4">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Customers</span>
-                        <span class="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm">
-                            <i class="fa-solid fa-users"></i>
+            <!-- 4 KPI Stat Cards (Matching Reference Image) -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <!-- 1. Total Customers -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-card flex flex-col justify-between gap-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Total Customers</span>
+                        <span class="w-9 h-9 rounded-xl bg-indigo-50 text-[#4F46E5] flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-user-group"></i>
                         </span>
                     </div>
-                    <div class="flex items-baseline justify-between">
-                        <h3 class="text-2xl font-extrabold text-slate-900">1,248</h3>
-                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                            <i class="fa-solid fa-arrow-trend-up text-[10px]"></i> +24.0%
-                        </span>
+                    <div class="flex items-center gap-2.5">
+                        <span id="statTotalCustomers" class="text-2xl font-extrabold text-slate-900">{{ number_format($totalCustomersCount) }}</span>
+                        <span class="bg-emerald-50 text-emerald-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full">↗ Registered</span>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-2">Registered & repeat buyers</p>
+                    <p class="text-[11px] text-slate-400 font-medium">Registered accounts in system</p>
                 </div>
 
-                <div class="bg-white rounded-3xl p-5 border border-slate-100 shadow-card hover:shadow-soft transition">
-                    <div class="flex items-center justify-between mb-4">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Active This Week</span>
-                        <span class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+                <!-- 2. Active This Week -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-card flex flex-col justify-between gap-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Active This Week</span>
+                        <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
                             <i class="fa-solid fa-user-check"></i>
                         </span>
                     </div>
-                    <div class="flex items-baseline justify-between">
-                        <h3 class="text-2xl font-extrabold text-slate-900">342</h3>
-                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                            <i class="fa-solid fa-arrow-trend-up text-[10px]"></i> +14.2%
-                        </span>
+                    <div class="flex items-center gap-2.5">
+                        <span id="statActiveWeek" class="text-2xl font-extrabold text-slate-900">{{ number_format($activeThisWeekCount) }}</span>
+                        <span class="bg-emerald-50 text-emerald-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full">↗ 7 Days</span>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-2">Logged in or placed orders</p>
+                    <p class="text-[11px] text-slate-400 font-medium">Joined or placed orders this week</p>
                 </div>
 
-                <div class="bg-white rounded-3xl p-5 border border-slate-100 shadow-card hover:shadow-soft transition">
-                    <div class="flex items-center justify-between mb-4">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Repeat Rate</span>
-                        <span class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">
+                <!-- 3. Repeat Rate -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-card flex flex-col justify-between gap-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Repeat Rate</span>
+                        <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center text-sm">
                             <i class="fa-solid fa-repeat"></i>
                         </span>
                     </div>
-                    <div class="flex items-baseline justify-between">
-                        <h3 class="text-2xl font-extrabold text-slate-900">68.4%</h3>
-                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                            <i class="fa-solid fa-arrow-trend-up text-[10px]"></i> +5.1%
-                        </span>
+                    <div class="flex items-center gap-2.5">
+                        <span id="statRepeatRate" class="text-2xl font-extrabold text-slate-900">{{ $repeatRate }}</span>
+                        <span class="bg-emerald-50 text-emerald-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full">{{ $repeatBuyersCount }} buyers</span>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-2">Returning customer ratio</p>
+                    <p class="text-[11px] text-slate-400 font-medium">Customers with 2+ orders</p>
                 </div>
 
-                <div class="bg-white rounded-3xl p-5 border border-slate-100 shadow-card hover:shadow-soft transition">
-                    <div class="flex items-center justify-between mb-4">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">New Signups</span>
-                        <span class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-sm">
+                <!-- 4. New Signups -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-card flex flex-col justify-between gap-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">New Signups</span>
+                        <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center text-sm">
                             <i class="fa-solid fa-user-plus"></i>
                         </span>
                     </div>
-                    <div class="flex items-baseline justify-between">
-                        <h3 class="text-2xl font-extrabold text-slate-900">89</h3>
-                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">
-                            <i class="fa-solid fa-check text-[10px]"></i> Verified
-                        </span>
+                    <div class="flex items-center gap-2.5">
+                        <span id="statNewSignups" class="text-2xl font-extrabold text-slate-900">{{ number_format($newSignupsCount) }}</span>
+                        <span class="bg-indigo-50 text-indigo-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full">✓ Accounts</span>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-2">Joined in the last 30 days</p>
+                    <p class="text-[11px] text-slate-400 font-medium">Joined in the last 30 days</p>
                 </div>
             </section>
 
-            <!-- Customers Table Card -->
-            <section class="bg-white rounded-3xl border border-slate-100 shadow-card overflow-hidden mb-8">
-                <div class="p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
+            <!-- Registered Customers Table Card (Matching Reference Image) -->
+            <section class="bg-white rounded-2xl border border-slate-100 shadow-card overflow-hidden">
+                <div class="px-6 py-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h3 class="text-base font-extrabold text-slate-900">Registered Customers</h3>
-                        <p class="text-xs text-slate-400">View profile information and purchase history of members.</p>
+                        <p class="text-xs text-slate-400 mt-0.5">All registered customer accounts and their order history.</p>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-xl">
-                            1,248 Members
-                        </span>
-                    </div>
+                    <span id="membersPill" class="bg-indigo-50 text-[#4F46E5] text-xs font-extrabold px-3.5 py-1.5 rounded-full">
+                        {{ number_format($totalCustomersCount) }} Members
+                    </span>
                 </div>
 
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
-                            <tr class="bg-slate-50/80 border-b border-slate-100 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
-                                <th class="py-4 px-6">Customer Name</th>
-                                <th class="py-4 px-6">Email Address</th>
-                                <th class="py-4 px-6">Total Orders</th>
-                                <th class="py-4 px-6">Joined Date</th>
-                                <th class="py-4 px-6 text-right">Actions</th>
+                            <tr class="border-b border-slate-100 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                                <th class="py-3.5 px-6">Customer Name</th>
+                                <th class="py-3.5 px-6">Email Address</th>
+                                <th class="py-3.5 px-6">Total Orders</th>
+                                <th class="py-3.5 px-6">Joined Date</th>
+                                <th class="py-3.5 px-6 text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="customersTableBody" class="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-                            <!-- Customer Row 1 -->
-                            <tr class="searchable-row hover:bg-slate-50/80 transition">
-                                <td class="py-4 px-6 flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-extrabold flex items-center justify-center text-xs shrink-0">
-                                        PR
-                                    </div>
-                                    <div>
-                                        <p class="font-extrabold text-slate-900">Pov Ratha</p>
-                                        <p class="text-[11px] text-slate-400">ID: #CUS-001</p>
-                                    </div>
-                                </td>
-                                <td class="py-4 px-6 text-slate-600">povmeala3@gmail.com</td>
-                                <td class="py-4 px-6">
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                        5 Orders
-                                    </span>
-                                </td>
-                                <td class="py-4 px-6 text-slate-500">Jan 12, 2026</td>
-                                <td class="py-4 px-6 text-right space-x-2">
-                                    <button type="button" class="px-3.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-600 font-bold hover:bg-indigo-100 transition">View</button>
-                                </td>
-                            </tr>
-
-                            <!-- Customer Row 2 -->
-                            <tr class="searchable-row hover:bg-slate-50/80 transition">
-                                <td class="py-4 px-6 flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 text-rose-700 font-extrabold flex items-center justify-center text-xs shrink-0">
-                                        SL
-                                    </div>
-                                    <div>
-                                        <p class="font-extrabold text-slate-900">Srey Leap</p>
-                                        <p class="text-[11px] text-slate-400">ID: #CUS-002</p>
-                                    </div>
-                                </td>
-                                <td class="py-4 px-6 text-slate-600">sreyleap@gmail.com</td>
-                                <td class="py-4 px-6">
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                        2 Orders
-                                    </span>
-                                </td>
-                                <td class="py-4 px-6 text-slate-500">Feb 03, 2026</td>
-                                <td class="py-4 px-6 text-right space-x-2">
-                                    <button type="button" class="px-3.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-600 font-bold hover:bg-indigo-100 transition">View</button>
-                                </td>
-                            </tr>
-
-                            <!-- Customer Row 3 -->
-                            <tr class="searchable-row hover:bg-slate-50/80 transition">
-                                <td class="py-4 px-6 flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-100 text-amber-700 font-extrabold flex items-center justify-center text-xs shrink-0">
-                                        DS
-                                    </div>
-                                    <div>
-                                        <p class="font-extrabold text-slate-900">Dara Smith</p>
-                                        <p class="text-[11px] text-slate-400">ID: #CUS-003</p>
-                                    </div>
-                                </td>
-                                <td class="py-4 px-6 text-slate-600">dara.smith@gmail.com</td>
-                                <td class="py-4 px-6">
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                        8 Orders
-                                    </span>
-                                </td>
-                                <td class="py-4 px-6 text-slate-500">Nov 20, 2025</td>
-                                <td class="py-4 px-6 text-right space-x-2">
-                                    <button type="button" class="px-3.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-600 font-bold hover:bg-indigo-100 transition">View</button>
-                                </td>
+                        <tbody id="customersTableBody" class="divide-y divide-slate-100 text-xs text-slate-700">
+                            <tr>
+                                <td colspan="5" class="py-10 px-6 text-center text-slate-400">Loading registered customers...</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
-                <!-- Pagination Footer -->
-                <div class="p-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 font-semibold">
-                    <span>Showing 1 to 3 of 1,248 results</span>
-                    <div class="flex items-center gap-1.5">
-                        <button type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition">Previous</button>
-                        <button type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold shadow-sm">1</button>
-                        <button type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition">2</button>
-                        <button type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition">Next</button>
-                    </div>
+                <!-- Bottom Pagination & Summary (Matching Reference Image) -->
+                <div class="px-6 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 font-medium">
+                    <span id="customersResultSummary">Showing 0 results</span>
+                    <div id="customersPagination" class="flex items-center gap-1.5"></div>
                 </div>
             </section>
-
         </main>
+    </div>
+
+    <!-- Customer Detail Modal -->
+    <div id="customerDetailModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div id="customerDetailBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+        <div class="relative bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl z-10 space-y-4 border border-slate-100 max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <h3 id="modalCustomerName" class="font-extrabold text-base text-slate-900">Customer Name</h3>
+                    <p id="modalCustomerCode" class="text-[11px] font-bold text-[#4F46E5]">ID: #CUS-001</p>
+                </div>
+                <button id="closeCustomerDetailBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+            <div id="modalCustomerBody" class="space-y-3 text-xs text-slate-700"></div>
+        </div>
     </div>
 
     <script>
         const sidebarDrawer = document.getElementById('sidebarDrawer');
         const mobileSidebarBackdrop = document.getElementById('mobileSidebarBackdrop');
-        const openSidebarBtn = document.getElementById('openSidebarBtn');
-        const closeSidebarBtn = document.getElementById('closeSidebarBtn');
-
-        function openSidebar() {
+        document.getElementById('openSidebarBtn')?.addEventListener('click', () => {
             sidebarDrawer?.classList.remove('-translate-x-full');
             mobileSidebarBackdrop?.classList.remove('hidden');
-        }
-
-        function closeSidebar() {
+        });
+        document.getElementById('closeSidebarBtn')?.addEventListener('click', () => {
             sidebarDrawer?.classList.add('-translate-x-full');
             mobileSidebarBackdrop?.classList.add('hidden');
+        });
+        mobileSidebarBackdrop?.addEventListener('click', () => {
+            sidebarDrawer?.classList.add('-translate-x-full');
+            mobileSidebarBackdrop?.classList.add('hidden');
+        });
+
+        const REGISTERED_CUSTOMERS = @json($registeredCustomers);
+        const PAGE_SIZE = 5;
+        let currentPage = 1;
+        let searchQuery = '';
+
+        const AVATAR_STYLES = [
+            'bg-indigo-100 text-indigo-700',
+            'bg-rose-100 text-rose-600',
+            'bg-amber-100 text-amber-700',
+            'bg-emerald-100 text-emerald-700',
+            'bg-sky-100 text-sky-700',
+        ];
+
+        function getFilteredCustomers() {
+            const list = Array.isArray(REGISTERED_CUSTOMERS) ? REGISTERED_CUSTOMERS : [];
+            const q = searchQuery.trim().toLowerCase();
+            if (!q) return list;
+
+            return list.filter((c) =>
+                String(c.name || '').toLowerCase().includes(q) ||
+                String(c.email || '').toLowerCase().includes(q) ||
+                String(c.code || '').toLowerCase().includes(q) ||
+                String(c.id || '').toLowerCase().includes(q)
+            );
         }
 
-        openSidebarBtn?.addEventListener('click', openSidebar);
-        closeSidebarBtn?.addEventListener('click', closeSidebar);
-        mobileSidebarBackdrop?.addEventListener('click', closeSidebar);
+        function renderPagination(totalPages) {
+            const pagEl = document.getElementById('customersPagination');
+            if (!pagEl) return;
 
-        // Quick search filter across customer rows
-        document.getElementById('customerSearchInput')?.addEventListener('input', (e) => {
-            const q = (e.target.value || '').trim().toLowerCase();
-            document.querySelectorAll('.searchable-row').forEach((row) => {
-                const match = !q || row.textContent.toLowerCase().includes(q);
-                row.classList.toggle('hidden', !match);
+            if (totalPages <= 1) {
+                pagEl.innerHTML = '';
+                return;
+            }
+
+            let html = `
+                <button type="button" data-page="${Math.max(1, currentPage - 1)}"
+                    class="cust-page-btn px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs ${currentPage === 1 ? 'opacity-40 pointer-events-none' : ''}">
+                    Previous
+                </button>
+            `;
+
+            for (let p = 1; p <= totalPages; p++) {
+                const active = p === currentPage;
+                html += `
+                    <button type="button" data-page="${p}"
+                        class="cust-page-btn w-7 h-7 rounded-lg text-xs font-extrabold transition ${active ? 'bg-[#4F46E5] text-white shadow-xs' : 'bg-white hover:bg-slate-50 text-slate-600 border border-slate-200'}">
+                        ${p}
+                    </button>
+                `;
+            }
+
+            html += `
+                <button type="button" data-page="${Math.min(totalPages, currentPage + 1)}"
+                    class="cust-page-btn px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs ${currentPage === totalPages ? 'opacity-40 pointer-events-none' : ''}">
+                    Next
+                </button>
+            `;
+
+            pagEl.innerHTML = html;
+            pagEl.querySelectorAll('.cust-page-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const target = Number(btn.getAttribute('data-page'));
+                    if (target && target !== currentPage) {
+                        currentPage = target;
+                        renderCustomersTable();
+                    }
+                });
             });
+        }
+
+        function renderCustomersTable() {
+            const tbody = document.getElementById('customersTableBody');
+            const summary = document.getElementById('customersResultSummary');
+            if (!tbody) return;
+
+            const filtered = getFilteredCustomers();
+            const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+            if (currentPage > totalPages) currentPage = 1;
+
+            const startIdx = (currentPage - 1) * PAGE_SIZE;
+            const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+            if (summary) {
+                const fromNum = filtered.length === 0 ? 0 : startIdx + 1;
+                const toNum = Math.min(filtered.length, startIdx + pageItems.length);
+                summary.textContent = `Showing ${fromNum} to ${toNum} of ${filtered.length} results`;
+            }
+
+            renderPagination(totalPages);
+
+            if (!pageItems.length) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-12 px-6 text-center text-slate-400">
+                            No registered customer accounts found.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = pageItems.map((c, idx) => {
+                const avatarStyle = AVATAR_STYLES[(startIdx + idx) % AVATAR_STYLES.length];
+                const ordersBadgeClass = c.orders_count > 0
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                    : 'bg-amber-50 text-amber-700 border-amber-200/80';
+
+                return `
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="py-4 px-6 whitespace-nowrap">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-full ${avatarStyle} font-extrabold text-xs flex items-center justify-center shrink-0">
+                                    ${c.initials}
+                                </div>
+                                <div>
+                                    <p class="font-extrabold text-slate-900 text-xs">${c.name}</p>
+                                    <p class="text-[11px] text-slate-400 font-medium mt-0.5">ID: ${c.code}</p>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-4 px-6 whitespace-nowrap text-slate-600 font-medium">
+                            ${c.email}
+                        </td>
+                        <td class="py-4 px-6 whitespace-nowrap">
+                            <span class="inline-flex items-center ${ordersBadgeClass} border font-extrabold text-[11px] px-3 py-1 rounded-full">
+                                ${c.orders_count} ${c.orders_count === 1 ? 'Order' : 'Orders'}
+                            </span>
+                        </td>
+                        <td class="py-4 px-6 whitespace-nowrap text-slate-600 font-medium">
+                            ${c.joined_date}
+                        </td>
+                        <td class="py-4 px-6 whitespace-nowrap text-right">
+                            <button type="button" data-idx="${startIdx + idx}" class="view-customer-btn px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-[#4F46E5] text-slate-700 font-bold text-xs transition">
+                                View
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            tbody.querySelectorAll('.view-customer-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const i = Number(btn.getAttribute('data-idx'));
+                    const cust = filtered[i];
+                    if (!cust) return;
+
+                    document.getElementById('modalCustomerName').textContent = cust.name;
+                    document.getElementById('modalCustomerCode').textContent = `ID: ${cust.code} • Joined ${cust.joined_date}`;
+
+                    const ordersHtml = Array.isArray(cust.orders) && cust.orders.length > 0
+                        ? cust.orders.map((ord) => `
+                            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 flex items-center justify-between gap-2">
+                                <div>
+                                    <p class="font-extrabold text-[#4F46E5] text-xs">${ord.order_code}</p>
+                                    <p class="text-[11px] text-slate-700 font-semibold mt-0.5">${ord.items}</p>
+                                    <p class="text-[10px] text-slate-400">${ord.date} • ${ord.status}</p>
+                                </div>
+                                <span class="font-extrabold text-slate-900 text-xs shrink-0">$${Number(ord.total).toFixed(2)}</span>
+                            </div>
+                        `).join('')
+                        : `<p class="text-xs text-slate-400 bg-slate-50 rounded-2xl p-4 text-center">No orders placed yet.</p>`;
+
+                    document.getElementById('modalCustomerBody').innerHTML = `
+                        <div class="space-y-1.5 pb-2 border-b border-slate-100">
+                            <p><span class="text-slate-400 font-semibold">Email:</span> <strong class="text-slate-900">${cust.email}</strong></p>
+                            <p><span class="text-slate-400 font-semibold">Phone:</span> <strong class="text-slate-900">${cust.phone}</strong></p>
+                            <p><span class="text-slate-400 font-semibold">Address:</span> <strong class="text-slate-900">${cust.address}</strong></p>
+                            <p><span class="text-slate-400 font-semibold">Total Spent:</span> <strong class="text-emerald-600 text-sm">$${Number(cust.total_spent).toFixed(2)}</strong> (${cust.orders_count} order(s))</p>
+                        </div>
+                        <div class="space-y-2">
+                            <p class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Order History (${cust.orders_count})</p>
+                            ${ordersHtml}
+                        </div>
+                    `;
+
+                    const modal = document.getElementById('customerDetailModal');
+                    modal?.classList.remove('hidden');
+                    modal?.classList.add('flex');
+                });
+            });
+        }
+
+        document.getElementById('topCustomerSearch')?.addEventListener('input', (e) => {
+            searchQuery = e.target.value || '';
+            currentPage = 1;
+            renderCustomersTable();
         });
+
+        document.getElementById('exportCsvBtn')?.addEventListener('click', () => {
+            const list = getFilteredCustomers();
+            const headers = ['ID', 'Customer Name', 'Email Address', 'Total Orders', 'Total Spent ($)', 'Joined Date'];
+            const rows = list.map((c) => [
+                c.code,
+                `"${String(c.name || '').replace(/"/g, '""')}"`,
+                `"${String(c.email || '').replace(/"/g, '""')}"`,
+                c.orders_count,
+                Number(c.total_spent || 0).toFixed(2),
+                `"${String(c.joined_date || '').replace(/"/g, '""')}"`,
+            ].join(','));
+            const csv = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'registered-customers.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        document.getElementById('closeCustomerDetailBtn')?.addEventListener('click', () => {
+            const modal = document.getElementById('customerDetailModal');
+            modal?.classList.add('hidden');
+            modal?.classList.remove('flex');
+        });
+
+        document.getElementById('customerDetailBackdrop')?.addEventListener('click', () => {
+            const modal = document.getElementById('customerDetailModal');
+            modal?.classList.add('hidden');
+            modal?.classList.remove('flex');
+        });
+
+        renderCustomersTable();
     </script>
 </body>
 </html>
