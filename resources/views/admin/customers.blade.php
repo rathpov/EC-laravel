@@ -35,17 +35,118 @@
 <body class="bg-[#F5F7FF] text-slate-800 antialiased flex h-screen overflow-hidden">
 
     @php
-        $adminGreetingName = session('user_name') ?? auth()->user()->name ?? 'Admin';
-        $adminAvatar = session('user_avatar') ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120';
+        use Carbon\Carbon;
+        use Kreait\Firebase\Contract\Database;
 
-        $allOrdersCollection = class_exists(\App\Models\Order::class) ? \App\Models\Order::latest()->get() : collect();
+        $normalizeMediaUrl = function (?string $rawImg, string $fallback): string {
+            $img = trim((string) ($rawImg ?? ''));
+            if ($img === '') {
+                return $fallback;
+            }
+            if (
+                str_starts_with($img, 'http://') ||
+                str_starts_with($img, 'https://') ||
+                str_starts_with($img, 'data:image') ||
+                str_starts_with($img, '/')
+            ) {
+                return $img;
+            }
+            return asset('storage/' . ltrim($img, '/'));
+        };
+
+        $firebaseDb = null;
+        try {
+            $firebaseDb = app(Database::class);
+        } catch (\Throwable $e) {
+            $firebaseDb = null;
+        }
+
+        $adminGreetingName = session('user_name') ?? auth()->user()->name ?? 'Admin';
+        $adminAvatar = $normalizeMediaUrl(
+            session('user_avatar') ?: null,
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120'
+        );
+
+        // 1. ទាញ Orders ពី Firebase Realtime Database
+        $allOrdersList = [];
+        if ($firebaseDb) {
+            try {
+                $rawFbOrders = $firebaseDb->getReference('orders')->getValue();
+                if (is_array($rawFbOrders)) {
+                    foreach ($rawFbOrders as $oKey => $o) {
+                        if (!is_array($o)) {
+                            continue;
+                        }
+                        $rawDate = $o['created_at'] ?? ($o['order_date'] ?? null);
+                        try {
+                            $dt = $rawDate ? Carbon::parse($rawDate) : null;
+                        } catch (\Throwable $e) {
+                            $dt = null;
+                        }
+
+                        $itemsCount = (int) ($o['items_count'] ?? 1);
+                        $allOrdersList[] = [
+                            'id'             => $o['id'] ?? $oKey,
+                            'order_code'     => $o['order_code'] ?? ('#ORD' . $oKey),
+                            'customer_name'  => (string) ($o['customer_name'] ?? ''),
+                            'customer_email' => (string) ($o['customer_email'] ?? ($o['email'] ?? '')),
+                            'total'          => (float) ($o['total'] ?? 0),
+                            'status'         => (string) ($o['status'] ?? 'Processing'),
+                            'items_summary'  => !empty($o['items_summary']) ? (string) $o['items_summary'] : (max(1, $itemsCount) . ' item(s)'),
+                            'created_at_obj' => $dt,
+                            'date_label'     => $dt ? $dt->format('M d, Y') : '-',
+                        ];
+                    }
+                    $allOrdersList = array_reverse($allOrdersList);
+                }
+            } catch (\Throwable $e) {
+                $allOrdersList = [];
+            }
+        }
+
+        $allOrdersCollection = collect($allOrdersList);
         $ordersCount = $allOrdersCollection->count();
 
-        $rawUsers = isset($customers)
-            ? collect($customers)
-            : (class_exists(\App\Models\User::class)
-                ? \App\Models\User::latest()->get()
-                : collect());
+        // 2. ទាញចំនួន Products ពី Firebase Realtime Database
+        $productsCount = 0;
+        if ($firebaseDb) {
+            try {
+                $rawFbProducts = $firebaseDb->getReference('products')->getValue();
+                if (is_array($rawFbProducts)) {
+                    $productsCount = count(array_filter($rawFbProducts, fn ($p) => is_array($p)));
+                }
+            } catch (\Throwable $e) {
+                $productsCount = 0;
+            }
+        }
+
+        // 3. ទាញ Customers / Users ពី Firebase Realtime Database ('customers' ឬ 'users')
+        $rawUsersList = [];
+        if ($firebaseDb) {
+            try {
+                $fbCustomers = $firebaseDb->getReference('customers')->getValue();
+                $fbUsers = $firebaseDb->getReference('users')->getValue();
+                $sourceNode = (is_array($fbCustomers) && !empty($fbCustomers))
+                    ? $fbCustomers
+                    : (is_array($fbUsers) ? $fbUsers : []);
+
+                foreach ($sourceNode as $uKey => $u) {
+                    if (!is_array($u)) {
+                        continue;
+                    }
+                    $row = $u;
+                    $row['id'] = $u['id'] ?? $uKey;
+                    $rawUsersList[] = $row;
+                }
+                $rawUsersList = array_reverse($rawUsersList);
+            } catch (\Throwable $e) {
+                $rawUsersList = [];
+            }
+        }
+
+        $rawUsers = !empty($rawUsersList)
+            ? collect($rawUsersList)
+            : (isset($customers) ? collect($customers) : collect());
 
         $now = now();
         $sevenDaysAgo = $now->copy()->subDays(7);
@@ -58,37 +159,44 @@
             $address = is_array($u) ? ($u['address'] ?? '-') : ($u->address ?? '-');
             $rawId = is_array($u) ? ($u['id'] ?? ($idx + 1)) : ($u->id ?? ($idx + 1));
 
-            $createdAtObj = is_array($u)
-                ? (!empty($u['created_at']) ? \Illuminate\Support\Carbon::parse($u['created_at']) : null)
-                : ($u->created_at ?? null);
+            $rawCreated = is_array($u) ? ($u['created_at'] ?? null) : ($u->created_at ?? null);
+            $rawUpdated = is_array($u) ? ($u['updated_at'] ?? null) : ($u->updated_at ?? null);
 
-            $updatedAtObj = is_array($u)
-                ? (!empty($u['updated_at']) ? \Illuminate\Support\Carbon::parse($u['updated_at']) : null)
-                : ($u->updated_at ?? null);
+            try {
+                $createdAtObj = $rawCreated ? Carbon::parse((string) $rawCreated) : null;
+            } catch (\Throwable $e) {
+                $createdAtObj = null;
+            }
+
+            try {
+                $updatedAtObj = $rawUpdated ? Carbon::parse((string) $rawUpdated) : null;
+            } catch (\Throwable $e) {
+                $updatedAtObj = null;
+            }
 
             $userOrders = $allOrdersCollection->filter(function ($o) use ($name, $email) {
-                $oName = strtolower(trim((string) ($o->customer_name ?? '')));
+                $oName = strtolower(trim((string) ($o['customer_name'] ?? '')));
                 $uName = strtolower(trim((string) $name));
-                $oEmail = strtolower(trim((string) ($o->customer_email ?? '')));
+                $oEmail = strtolower(trim((string) ($o['customer_email'] ?? '')));
                 $uEmail = strtolower(trim((string) $email));
-                return ($uName !== '' && $oName === $uName) || ($uEmail !== '' && $oEmail !== '' && $oEmail === $uEmail);
+                return ($uName !== '' && $oName === $uName) || ($uEmail !== '' && $uEmail !== '-' && $oEmail !== '' && $oEmail === $uEmail);
             });
 
             $ordersList = $userOrders->map(function ($o) {
                 return [
-                    'order_code' => $o->order_code ?? ('#ORD' . $o->id),
-                    'total'      => (float) ($o->total ?? 0),
-                    'status'     => $o->status ?? 'Processing',
-                    'items'      => $o->items_summary ?: (($o->items_count ?? 1) . ' item(s)'),
-                    'date'       => optional($o->created_at)->format('M d, Y') ?? '-',
+                    'order_code' => $o['order_code'],
+                    'total'      => (float) $o['total'],
+                    'status'     => $o['status'],
+                    'items'      => $o['items_summary'],
+                    'date'       => $o['date_label'],
                 ];
             })->values()->all();
 
             $totalOrdersCount = count($ordersList);
-            $totalSpent = round($userOrders->sum(fn($o) => (float) ($o->total ?? 0)), 2);
+            $totalSpent = round($userOrders->sum(fn ($o) => (float) $o['total']), 2);
 
             $recentOrder = $userOrders->first(function ($o) use ($sevenDaysAgo) {
-                return $o->created_at && $o->created_at->gte($sevenDaysAgo);
+                return !empty($o['created_at_obj']) && $o['created_at_obj']->gte($sevenDaysAgo);
             });
 
             $isActiveThisWeek = (bool) $recentOrder
@@ -123,7 +231,7 @@
         $totalCustomersCount = count($registeredCustomers);
         $activeThisWeekCount = collect($registeredCustomers)->where('active_week', true)->count();
         $newSignupsCount = collect($registeredCustomers)->where('new_signup', true)->count();
-        $repeatBuyersCount = collect($registeredCustomers)->filter(fn($c) => ($c['orders_count'] ?? 0) >= 2)->count();
+        $repeatBuyersCount = collect($registeredCustomers)->filter(fn ($c) => ($c['orders_count'] ?? 0) >= 2)->count();
         $repeatRate = $totalCustomersCount > 0
             ? number_format(($repeatBuyersCount / $totalCustomersCount) * 100, 1) . '%'
             : '0.0%';
@@ -136,16 +244,12 @@
         <div class="space-y-7 overflow-y-auto pr-1">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    
                     <div>
                         <div class="flex items-center gap-1.5">
                             <span class="font-extrabold text-base tracking-tight text-white">CollectionTrend</span>
-                            
                         </div>
-                       
                     </div>
                 </div>
-                
             </div>
 
             <div class="space-y-1.5">
@@ -161,7 +265,7 @@
                         <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-box-open"></i></span>
                         <span>Products</span>
                     </div>
-                    <span class="bg-white/15 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">{{ class_exists(\App\Models\Product::class) ? \App\Models\Product::count() : 0 }}</span>
+                    <span class="bg-white/15 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">{{ $productsCount }}</span>
                 </a>
 
                 <a href="{{ route('admin.orders') }}" class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
@@ -188,8 +292,6 @@
 
             <div class="space-y-1.5">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Growth & Store</p>
-
-                
 
                 <a href="{{ route('admin.settings') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
                     <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-sliders"></i></span>
@@ -230,7 +332,7 @@
                 </button>
                 <div>
                     <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight">Customers Management</h1>
-                    <p class="text-[11px] text-slate-500 hidden sm:block">Directory, loyalty insights & order history</p>
+                    <p class="text-[11px] text-slate-500 hidden sm:block">Directory, loyalty insights & order history (Firebase)</p>
                 </div>
             </div>
 
@@ -263,7 +365,7 @@
         </header>
 
         <main class="p-4 sm:p-7 space-y-5 max-w-[1440px] w-full mx-auto pb-12">
-            <!-- Hero Banner Card (Matching Reference Image) -->
+            <!-- Hero Banner Card -->
             <section class="relative rounded-3xl bg-gradient-to-r from-[#1E1B4B] via-[#2E2A72] to-[#3B3596] px-6 sm:px-8 py-6 sm:py-7 overflow-hidden shadow-card">
                 <div class="relative z-10 max-w-xl space-y-4">
                     <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-400 tracking-tight">Customer Directory & Insights</h2>
@@ -280,9 +382,8 @@
                 </div>
             </section>
 
-            <!-- 4 KPI Stat Cards (Matching Reference Image) -->
+            <!-- 4 KPI Stat Cards -->
             <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <!-- 1. Total Customers -->
                 <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-card flex flex-col justify-between gap-4">
                     <div class="flex items-center justify-between">
                         <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Total Customers</span>
@@ -294,10 +395,9 @@
                         <span id="statTotalCustomers" class="text-2xl font-extrabold text-slate-900">{{ number_format($totalCustomersCount) }}</span>
                         <span class="bg-emerald-50 text-emerald-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full">↗ Registered</span>
                     </div>
-                    <p class="text-[11px] text-slate-400 font-medium">Registered accounts in system</p>
+                    <p class="text-[11px] text-slate-400 font-medium">Registered accounts in Firebase</p>
                 </div>
 
-                <!-- 2. Active This Week -->
                 <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-card flex flex-col justify-between gap-4">
                     <div class="flex items-center justify-between">
                         <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Active This Week</span>
@@ -312,7 +412,6 @@
                     <p class="text-[11px] text-slate-400 font-medium">Joined or placed orders this week</p>
                 </div>
 
-                <!-- 3. Repeat Rate -->
                 <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-card flex flex-col justify-between gap-4">
                     <div class="flex items-center justify-between">
                         <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Repeat Rate</span>
@@ -327,7 +426,6 @@
                     <p class="text-[11px] text-slate-400 font-medium">Customers with 2+ orders</p>
                 </div>
 
-                <!-- 4. New Signups -->
                 <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-card flex flex-col justify-between gap-4">
                     <div class="flex items-center justify-between">
                         <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">New Signups</span>
@@ -343,7 +441,7 @@
                 </div>
             </section>
 
-            <!-- Registered Customers Table Card (Matching Reference Image) -->
+            <!-- Registered Customers Table Card -->
             <section class="bg-white rounded-2xl border border-slate-100 shadow-card overflow-hidden">
                 <div class="px-6 py-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -374,7 +472,6 @@
                     </table>
                 </div>
 
-                <!-- Bottom Pagination & Summary (Matching Reference Image) -->
                 <div class="px-6 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 font-medium">
                     <span id="customersResultSummary">Showing 0 results</span>
                     <div id="customersPagination" class="flex items-center gap-1.5"></div>

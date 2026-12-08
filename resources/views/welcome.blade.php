@@ -67,12 +67,11 @@
 <body class="bg-gray-50 text-gray-800 antialiased selection:bg-brand-sky selection:text-white flex flex-col min-h-screen">
 
     @php
-        $currentUser = Auth::user();
-        $displayName = $currentUser->name ?? session('user_name');
-        $isAuthenticated = Auth::check() || !empty($displayName);
-        $userAvatarUrl = (!empty($currentUser?->avatar))
-            ? asset('storage/' . $currentUser->avatar)
-            : session('user_avatar');
+        $displayName = session('user_name');
+        $currentEmail = session('user_email', '');
+        $currentUserId = session('user_id', '');
+        $isAuthenticated = !empty($displayName) || !empty($currentEmail) || !empty($currentUserId);
+        $userAvatarUrl = session('user_avatar');
         $userInitial = mb_substr($displayName ?: 'U', 0, 1);
     @endphp
 
@@ -92,23 +91,18 @@
                         
                         <a href="{{ route('summer.drop') }}" class="hover:text-brand-blue transition relative py-1">
                             <span>Summer Drop</span>
-                            
                         </a>
                         <a href="{{ route('shop') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
                             <span>Shop</span>
-                            
                         </a>
                         <a href="{{ route('collections') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
                             <span>Collections</span>
-                            
                         </a>
                         <a href="{{ route('contact') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
                             <span>Contact</span>
-                            
                         </a>
                         <a href="{{ route('about') }}" class="hover:text-brand-blue transition flex items-center gap-1 group">
                             <span>About</span>
-                            
                         </a>
                     </nav>
                 </div>
@@ -180,7 +174,6 @@
             <a href="{{ route('collections') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Collection </a>
             <a href="{{ route('contact') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">Contact </a>
             <a href="{{ route('about') }}" class="block py-2 text-base font-semibold text-gray-800 hover:text-brand-blue border-b border-gray-100">About </a>
-            
         </div>
 
         <!-- Search Overlay Input Form + Live Search Results -->
@@ -319,7 +312,6 @@
         <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <div class="relative rounded-3xl overflow-hidden bg-gradient-to-r from-purple-200 via-pink-200 to-orange-100 p-8 sm:p-12 shadow-lg flex flex-col md:flex-row items-center justify-between">
                 <div class="space-y-4 z-10 max-w-lg text-center md:text-left mb-6 md:mb-0">
-                    
                     <h3 class="text-4xl sm:text-5xl font-serif italic font-extrabold text-gray-900 leading-tight">Up to 50% Off</h3>
                     <p class="text-sm text-gray-700 font-medium">On Selected Items. Grab your favorite summer styles before they run out.</p>
                     <a href="{{ route('shop') }}?sale=50" class="inline-block bg-gray-900 text-white font-extrabold text-xs uppercase tracking-wider px-7 py-3.5 rounded-full shadow-lg hover:bg-brand-blue transition">
@@ -467,7 +459,7 @@
                             <label for="email" class="block text-xs font-bold text-gray-700 uppercase mb-1">
                                 Email <span class="text-brand-red">*</span>
                             </label>
-                            <input type="email" id="email" value="{{ session('user_email') ?? ($currentUser->email ?? '') }}" placeholder="ratha@example.com" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-brand-blue outline-none">
+                            <input type="email" id="email" value="{{ $currentEmail }}" placeholder="ratha@example.com" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-brand-blue outline-none">
                             <p id="err-email" class="hidden text-xs text-brand-red font-semibold mt-1">Valid email is required.</p>
                         </div>
 
@@ -715,8 +707,8 @@
         const SIGNUP_URL = "{{ route('signup') }}";
         const IS_LOGGED_IN = {{ $isAuthenticated ? 'true' : 'false' }};
 
-        const CURRENT_USER_EMAIL = @json(strtolower(trim(session('user_email') ?? ($currentUser->email ?? ''))));
-        const CURRENT_USER_ID = @json((string) (session('user_id') ?? ($currentUser->id ?? '')));
+        const CURRENT_USER_EMAIL = @json(strtolower(trim((string) $currentEmail)));
+        const CURRENT_USER_ID = @json((string) $currentUserId);
         const USER_ACCOUNT_KEY = CURRENT_USER_EMAIL
             ? `email_${encodeURIComponent(CURRENT_USER_EMAIL)}`
             : (CURRENT_USER_ID ? `id_${encodeURIComponent(CURRENT_USER_ID)}` : null);
@@ -1567,3 +1559,4 @@
     </script>
 </body>
 </html>
+

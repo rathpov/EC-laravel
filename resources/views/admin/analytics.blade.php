@@ -38,14 +38,46 @@
 <body class="bg-[#F4F6FB] text-slate-800 antialiased flex h-screen overflow-hidden">
 
     @php
-        $products = $products ?? (class_exists(\App\Models\Product::class) ? \App\Models\Product::orderByDesc('id')->get() : collect());
-        $totalProductsCount = is_countable($products) ? count($products) : 0;
-        $adminGreetingName = auth()->user()->name ?? session('user_name') ?? 'Admin';
+        $adminGreetingName = session('user_name') ?? 'Admin';
         $adminAvatar = session('user_avatar') ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120';
 
-        $dbOrdersCount = (\Illuminate\Support\Facades\Schema::hasTable('orders') && class_exists(\App\Models\Order::class))
-            ? \App\Models\Order::count()
-            : 12;
+        $productsList = [];
+        $ordersList = [];
+
+        try {
+            if (app()->bound(\Kreait\Firebase\Contract\Database::class)) {
+                $fbDb = app(\Kreait\Firebase\Contract\Database::class);
+                $rawProducts = $fbDb->getReference('products')->getValue();
+                $rawOrders = $fbDb->getReference('orders')->getValue();
+
+                if (is_array($rawProducts)) {
+                    foreach ($rawProducts as $key => $p) {
+                        if (is_array($p)) {
+                            $p['id'] = $p['id'] ?? $key;
+                            $productsList[] = (object) $p;
+                        }
+                    }
+                    $productsList = array_reverse($productsList);
+                }
+
+                if (is_array($rawOrders)) {
+                    foreach ($rawOrders as $key => $o) {
+                        if (is_array($o)) {
+                            $o['id'] = $o['id'] ?? $key;
+                            $ordersList[] = (object) $o;
+                        }
+                    }
+                    $ordersList = array_reverse($ordersList);
+                }
+            }
+        } catch (\Throwable $e) {
+            $productsList = [];
+            $ordersList = [];
+        }
+
+        $products = isset($products) && is_countable($products) ? $products : collect($productsList);
+        $totalProductsCount = is_countable($products) ? count($products) : 0;
+        $dbOrdersCount = isset($orders) && is_countable($orders) ? count($orders) : count($ordersList);
     @endphp
 
     <!-- Mobile Sidebar Backdrop -->
@@ -122,8 +154,6 @@
 
             <div class="space-y-1.5">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Growth & Store</p>
-
-                
 
                 <a href="{{ \Illuminate\Support\Facades\Route::has('admin.settings') ? route('admin.settings') : url('/admin/settings') }}"
                    class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">

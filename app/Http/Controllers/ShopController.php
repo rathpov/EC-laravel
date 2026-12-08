@@ -2,34 +2,41 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
+use Kreait\Firebase\Contract\Database;
 
 class ShopController extends Controller
 {
+    public function __construct(private Database $database)
+    {
+    }
+
     public function index(Request $request)
     {
-        if (!Schema::hasTable('products')) {
-            return view('shop', [
-                'newArrivals' => [],
-                'apiProducts' => [],
-                'allProducts' => [],
-            ]);
+        $rawProducts = $this->database->getReference('products')->getValue() ?? [];
+        if (!is_array($rawProducts)) {
+            $rawProducts = [];
         }
 
-        $query = Product::query();
+        $allRows = [];
+        foreach ($rawProducts as $key => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
 
-        if (Schema::hasColumn('products', 'status')) {
-            $query->where(function ($q) {
-                $q->whereNull('status')
-                    ->orWhere('status', '!=', 'out_of_stock');
-            });
+            $status = strtolower((string) ($item['status'] ?? 'active'));
+            $stock = (int) ($item['stock'] ?? 0);
+            if ($status === 'out_of_stock' || $stock <= 0) {
+                continue;
+            }
+
+            $row = $item;
+            $row['id'] = $item['id'] ?? $key;
+            $allRows[] = $this->formatProduct($row);
         }
 
-        $allRows = $query->orderByDesc('id')->get()->map(function ($product) {
-            return $this->formatProduct($product->toArray());
-        })->values()->all();
+        // បង្ហាញផលិតផលថ្មីៗនៅខាងលើគេ (បើមាន created_at ឬ order ពី Firebase)
+        $allRows = array_reverse($allRows);
 
         $newArrivals = array_values(array_filter($allRows, function ($item) {
             $target = strtolower((string) ($item['display_target'] ?? ''));
@@ -63,15 +70,16 @@ class ShopController extends Controller
             ?? (isset($row['stock']) && (int) $row['stock'] > 0 ? 'In Stock' : 'New');
 
         return [
-            'id' => $row['id'] ?? null,
-            'name' => $row['name'] ?? $row['title'] ?? 'Product',
-            'price' => $price,
-            'old_price' => $oldPrice,
-            'image' => $row['image'] ?? '',
-            'category' => $row['category'] ?? 'fashion',
-            'badge' => $badge,
-            'rating' => isset($row['rating']) ? (int) round((float) $row['rating']) : 5,
-            'reviews' => isset($row['reviews_count']) ? (int) $row['reviews_count'] : (int) ($row['reviews'] ?? 100),
+            'id'             => $row['id'] ?? null,
+            'name'           => $row['name'] ?? $row['title'] ?? 'Product',
+            'price'          => $price,
+            'old_price'      => $oldPrice,
+            'image'          => $row['image'] ?? '',
+            'category'       => $row['category'] ?? 'fashion',
+            'badge'          => $badge,
+            'stock'          => isset($row['stock']) ? (int) $row['stock'] : 0,
+            'rating'         => isset($row['rating']) ? (int) round((float) $row['rating']) : 5,
+            'reviews'        => isset($row['reviews_count']) ? (int) $row['reviews_count'] : (int) ($row['reviews'] ?? 100),
             'display_target' => $row['display_target'] ?? 'all_products',
         ];
     }

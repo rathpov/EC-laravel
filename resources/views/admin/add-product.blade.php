@@ -35,11 +35,31 @@
 <body class="bg-[#F4F6FB] text-slate-800 antialiased flex h-screen overflow-hidden">
 
     @php
-        $adminGreetingName = auth()->user()->name ?? session('user_name') ?? 'Admin';
-        $adminAvatar = session('user_avatar') ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120';$productsCount = class_exists(\App\Models\Product::class) ? \App\Models\Product::count() : 0;
-        $ordersCount = (\Illuminate\Support\Facades\Schema::hasTable('orders') && class_exists(\App\Models\Order::class))
-            ? \App\Models\Order::count()
-            : 12;
+        $adminGreetingName = session('user_name') ?? 'Admin';
+        $adminAvatar = session('user_avatar') ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120';
+
+        $productsCount = 0;
+        $ordersCount = 0;
+
+        try {
+            if (app()->bound(\Kreait\Firebase\Contract\Database::class)) {
+                $fbDb = app(\Kreait\Firebase\Contract\Database::class);
+                $fbProducts = $fbDb->getReference('products')->getValue();
+                $fbOrders = $fbDb->getReference('orders')->getValue();
+                $productsCount = is_array($fbProducts) ? count($fbProducts) : 0;
+                $ordersCount = is_array($fbOrders) ? count($fbOrders) : 0;
+            }
+        } catch (\Throwable $e) {
+            $productsCount = 0;
+            $ordersCount = 0;
+        }
+
+        if (isset($products) && is_countable($products)) {
+            $productsCount = count($products);
+        }
+        if (isset($orders) && is_countable($orders)) {
+            $ordersCount = count($orders);
+        }
     @endphp
 
     <div id="mobileSidebarBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden lg:hidden"></div>
@@ -103,8 +123,6 @@
             <div class="space-y-1.5">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Growth & Store</p>
 
-                
-
                 <a href="{{ route('admin.settings') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
                     <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-sliders"></i></span>
                     <span>Settings</span>
@@ -161,10 +179,10 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                     <div>
                         <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Product Information</h2>
-                        <p class="text-xs text-slate-400">Fill in the details below to add a new item to your database.</p>
+                        <p class="text-xs text-slate-400">Fill in the details below to add a new item to Firebase Realtime Database.</p>
                     </div>
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold">
-                        <i class="fa-solid fa-database text-[10px]"></i> MySQL Catalog
+                        <i class="fa-solid fa-database text-[10px]"></i> Firebase Catalog
                     </span>
                 </div>
 
@@ -314,7 +332,7 @@
             const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
             const badge = document.getElementById('adminOrdersBadge');
             if (badge && Array.isArray(orders) && orders.length > 0) {
-                badge.textContent = String(12 + orders.length);
+                badge.textContent = String({{ $ordersCount }} + orders.length);
             }
         } catch {}
     </script>

@@ -35,41 +35,139 @@
 <body class="bg-[#F5F7FF] text-slate-800 antialiased flex h-screen overflow-hidden">
 
     @php
-        $dbOrders = ($orders ?? collect())->map(function ($o) {
-            $dt = optional($o->created_at);
-            return [
-                'id'               => $o->id,
-                'order_code'       => $o->order_code ?? ('#ORD' . $o->id),
-                'customer_name'    => $o->customer_name,
-                'customer_phone'   => $o->customer_phone,
-                'customer_address' => $o->customer_address,
-                'items_summary'    => $o->items_summary ?: ($o->items_count . ' item(s)'),
-                'items_count'      => (int) ($o->items_count ?? 1),
-                'total'            => (float) ($o->total ?? 0),
-                'status'           => $o->status ?: 'Processing',
-                'order_date'       => $dt->format('Y-m-d') ?? now()->format('Y-m-d'),
-                'order_time'       => $dt->format('h:i A') ?? now()->format('h:i A'),
-                'created_at'       => $dt->diffForHumans() ?? 'Recently',
-                'source'           => 'db',
-            ];
-        })->values()->all();
+        use Carbon\Carbon;
+        use Kreait\Firebase\Contract\Database;
 
-        $allProductsCatalog = class_exists(\App\Models\Product::class)
-            ? \App\Models\Product::all()->map(function ($p) {
-                $rawImg = (string) ($p->image ?? '');
-                $img = (str_starts_with($rawImg, 'http') || str_starts_with($rawImg, 'data:image') || str_starts_with($rawImg, '/'))
-                    ? $rawImg
-                    : ($rawImg !== '' ? '/' . ltrim($rawImg, '/') : 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=120');
-                return [
-                    'id'    => $p->id,
-                    'name'  => $p->name ?? $p->title ?? '',
-                    'image' => $img,
+        $normalizeMediaUrl = function (?string $rawImg, string $fallback): string {
+            $img = trim((string) ($rawImg ?? ''));
+            if ($img === '') {
+                return $fallback;
+            }
+            if (
+                str_starts_with($img, 'http://') ||
+                str_starts_with($img, 'https://') ||
+                str_starts_with($img, 'data:image') ||
+                str_starts_with($img, '/')
+            ) {
+                return $img;
+            }
+            return asset('storage/' . ltrim($img, '/'));
+        };
+
+        $firebaseDb = null;
+        try {
+            $firebaseDb = app(Database::class);
+        } catch (\Throwable $e) {
+            $firebaseDb = null;
+        }
+
+        // 1. ទាញ Orders ពី Firebase Realtime Database (ឬ fallback ទៅ $orders បើមាន)
+        $rawFirebaseOrders = [];
+        if ($firebaseDb) {
+            try {
+                $val = $firebaseDb->getReference('orders')->getValue();
+                if (is_array($val)) {
+                    $rawFirebaseOrders = $val;
+                }
+            } catch (\Throwable $e) {
+                $rawFirebaseOrders = [];
+            }
+        }
+
+        $dbOrders = [];
+        if (!empty($rawFirebaseOrders)) {
+            foreach ($rawFirebaseOrders as $key => $o) {
+                if (!is_array($o)) {
+                    continue;
+                }
+
+                $rawDate = $o['created_at'] ?? ($o['order_date'] ?? null);
+                try {
+                    $dt = $rawDate ? Carbon::parse($rawDate) : now();
+                } catch (\Throwable $e) {
+                    $dt = now();
+                }
+
+                $itemsCount = (int) ($o['items_count'] ?? 1);
+                $dbOrders[] = [
+                    'id'               => $o['id'] ?? $key,
+                    'order_code'       => $o['order_code'] ?? ('#ORD' . $key),
+                    'customer_name'    => $o['customer_name'] ?? 'Customer',
+                    'customer_phone'   => $o['customer_phone'] ?? '-',
+                    'customer_address' => $o['customer_address'] ?? '-',
+                    'items_summary'    => !empty($o['items_summary']) ? $o['items_summary'] : ($itemsCount . ' item(s)'),
+                    'items_count'      => max(1, $itemsCount),
+                    'total'            => (float) ($o['total'] ?? 0),
+                    'status'           => $o['status'] ?: 'Processing',
+                    'order_date'       => $dt->format('Y-m-d'),
+                    'order_time'       => $dt->format('h:i A'),
+                    'created_at'       => $dt->diffForHumans(),
+                    'source'           => 'firebase',
                 ];
-            })->values()->all()
-            : [];
+            }
+            $dbOrders = array_reverse($dbOrders);
+        } elseif (isset($orders)) {
+            $dbOrders = collect($orders)->map(function ($o) use ($normalizeMediaUrl) {
+                $isArr = is_array($o);
+                $id = $isArr ? ($o['id'] ?? null) : ($o->id ?? null);
+                $rawDate = $isArr ? ($o['created_at'] ?? null) : ($o->created_at ?? null);
+                try {
+                    $dt = $rawDate ? Carbon::parse($rawDate) : now();
+                } catch (\Throwable $e) {
+                    $dt = now();
+                }
+
+                $itemsCount = (int) ($isArr ? ($o['items_count'] ?? 1) : ($o->items_count ?? 1));
+                $summary = $isArr ? ($o['items_summary'] ?? null) : ($o->items_summary ?? null);
+
+                return [
+                    'id'               => $id,
+                    'order_code'       => ($isArr ? ($o['order_code'] ?? null) : ($o->order_code ?? null)) ?? ('#ORD' . $id),
+                    'customer_name'    => ($isArr ? ($o['customer_name'] ?? null) : ($o->customer_name ?? null)) ?? 'Customer',
+                    'customer_phone'   => ($isArr ? ($o['customer_phone'] ?? null) : ($o->customer_phone ?? null)) ?? '-',
+                    'customer_address' => ($isArr ? ($o['customer_address'] ?? null) : ($o->customer_address ?? null)) ?? '-',
+                    'items_summary'    => $summary ?: ($itemsCount . ' item(s)'),
+                    'items_count'      => max(1, $itemsCount),
+                    'total'            => (float) (($isArr ? ($o['total'] ?? 0) : ($o->total ?? 0)) ?? 0),
+                    'status'           => (($isArr ? ($o['status'] ?? null) : ($o->status ?? null)) ?: 'Processing'),
+                    'order_date'       => $dt->format('Y-m-d'),
+                    'order_time'       => $dt->format('h:i A'),
+                    'created_at'       => $dt->diffForHumans(),
+                    'source'           => 'firebase',
+                ];
+            })->values()->all();
+        }
+
+        // 2. ទាញ Products Catalog ពី Firebase Realtime Database
+        $allProductsCatalog = [];
+        if ($firebaseDb) {
+            try {
+                $rawFirebaseProducts = $firebaseDb->getReference('products')->getValue();
+                if (is_array($rawFirebaseProducts)) {
+                    foreach ($rawFirebaseProducts as $pKey => $p) {
+                        if (!is_array($p)) {
+                            continue;
+                        }
+                        $allProductsCatalog[] = [
+                            'id'    => $p['id'] ?? $pKey,
+                            'name'  => $p['name'] ?? ($p['title'] ?? ''),
+                            'image' => $normalizeMediaUrl(
+                                $p['image'] ?? null,
+                                'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=120'
+                            ),
+                        ];
+                    }
+                }
+            } catch (\Throwable $e) {
+                $allProductsCatalog = [];
+            }
+        }
 
         $adminGreetingName = session('user_name') ?? auth()->user()->name ?? 'Admin';
-        $adminAvatar = session('user_avatar') ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120';
+        $adminAvatar = $normalizeMediaUrl(
+            session('user_avatar') ?: null,
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120'
+        );
         $productsCount = count($allProductsCatalog);
     @endphp
 
@@ -80,16 +178,12 @@
         <div class="space-y-7 overflow-y-auto pr-1">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                   
                     <div>
                         <div class="flex items-center gap-1.5">
                             <span class="font-extrabold text-base tracking-tight text-white">CollectionTrend</span>
-                            
                         </div>
-                       
                     </div>
                 </div>
-                
             </div>
 
             <div class="space-y-1.5">
@@ -129,8 +223,6 @@
 
             <div class="space-y-1.5">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Growth & Store</p>
-
-                
 
                 <a href="{{ route('admin.settings') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
                     <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-sliders"></i></span>
@@ -181,7 +273,7 @@
                 </div>
             @endif
 
-            <!-- Top Title + 3 Summary Stat Cards (Matching Reference Image) -->
+            <!-- Top Title + 3 Summary Stat Cards -->
             <section class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-center">
                 <div class="xl:col-span-5 flex items-center gap-3.5">
                     <div class="w-12 h-12 rounded-2xl bg-[#4F46E5] text-white flex items-center justify-center text-lg shadow-md shadow-indigo-500/25 shrink-0">
@@ -189,7 +281,7 @@
                     </div>
                     <div>
                         <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">Order Management</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Manage and track all customer orders efficiently</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Manage and track all customer orders efficiently (Firebase)</p>
                     </div>
                 </div>
 
@@ -232,7 +324,7 @@
                 </div>
             </section>
 
-            <!-- Search + Filter Toolbar Card (Matching Reference Image) -->
+            <!-- Search + Filter Toolbar Card -->
             <section class="bg-white rounded-2xl p-3 border border-slate-100 shadow-card flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
                 <div class="relative flex-1">
                     <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-4 top-1/2 -translate-y-1/2"></i>
@@ -273,7 +365,7 @@
                 </div>
             </section>
 
-            <!-- Main Orders Table Card (Matching Reference Image) -->
+            <!-- Main Orders Table Card -->
             <section class="bg-white rounded-2xl border border-slate-100 shadow-card overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
@@ -296,7 +388,7 @@
                     </table>
                 </div>
 
-                <!-- Bottom Summary + Pagination Bar (Matching Reference Image) -->
+                <!-- Bottom Summary + Pagination Bar -->
                 <div class="px-5 py-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 font-semibold bg-white">
                     <span id="ordersResultSummary">Showing 0 of 0 orders</span>
                     <div id="ordersPagination" class="flex items-center gap-1.5"></div>
@@ -502,7 +594,7 @@
                         total: Number(ord.total) || 0,
                         status: ord.status || 'Processing',
                         created_at: ord.created_at || ord.order_date,
-                        primaryDbId: ord.source === 'db' ? ord.id : null,
+                        primaryDbId: ord.source === 'firebase' || ord.source === 'db' ? ord.id : null,
                         productRows: parsedItems,
                         ordersList: [{
                             id: ord.id,
@@ -528,7 +620,7 @@
                     g.total = Number((g.total + (Number(ord.total) || 0)).toFixed(2));
                     if (ord.customer_phone && ord.customer_phone !== '-') g.customer_phone = ord.customer_phone;
                     if (ord.customer_address && ord.customer_address !== '-') g.customer_address = ord.customer_address;
-                    if (!g.primaryDbId && ord.source === 'db') {
+                    if (!g.primaryDbId && (ord.source === 'firebase' || ord.source === 'db')) {
                         g.primaryDbId = ord.id;
                     }
                     g.productRows.push(...parsedItems);
@@ -710,7 +802,6 @@
             tbody.innerHTML = pageItems.map((g, localIdx) => {
                 const globalIdx = startIdx + localIdx;
 
-                // Invoices Chips (max 7 visible unless expanded)
                 const invExpanded = expandedInvoiceGroups.has(g.groupKey);
                 const maxInvChips = 7;
                 const visibleInv = invExpanded ? g.invoiceIds : g.invoiceIds.slice(0, maxInvChips);
@@ -726,7 +817,6 @@
                         ? `<button type="button" data-group="${g.groupKey}" class="toggle-inv-more-btn text-[10px] font-bold text-[#4F46E5] hover:underline px-1">Show less</button>`
                         : '');
 
-                // Products List with Thumbnails (max 3 visible unless expanded)
                 const prodExpanded = expandedProductGroups.has(g.groupKey);
                 const maxProdRows = 3;
                 const visibleProds = prodExpanded ? g.productRows : g.productRows.slice(0, maxProdRows);
@@ -751,7 +841,7 @@
 
                 const actionHtml = g.primaryDbId
                     ? `
-                        <form method="POST" action="${STATUS_ROUTE_TEMPLATE.replace('__ID__', g.primaryDbId)}" class="inline-block">
+                        <form method="POST" action="${STATUS_ROUTE_TEMPLATE.replace('__ID__', encodeURIComponent(g.primaryDbId))}" class="inline-block">
                             <input type="hidden" name="_token" value="${CSRF_TOKEN}">
                             <input type="hidden" name="_method" value="PATCH">
                             <div class="relative inline-flex items-center">
@@ -769,7 +859,6 @@
 
                 return `
                     <tr class="hover:bg-slate-50/70 transition align-top">
-                        <!-- 1. Order ID + Date + Time -->
                         <td class="py-4 px-5 whitespace-nowrap">
                             <p class="font-extrabold text-[#4F46E5] text-xs">${g.order_code}</p>
                             <p class="text-[11px] text-slate-500 font-medium mt-1 flex items-center gap-1.5">
@@ -782,7 +871,6 @@
                             </p>
                         </td>
 
-                        <!-- 2. Invoices Chips -->
                         <td class="py-4 px-4 max-w-[230px]">
                             <div class="flex flex-wrap gap-1">
                                 ${invChipsHtml}
@@ -790,7 +878,6 @@
                             </div>
                         </td>
 
-                        <!-- 3. Customer Name, Phone, Same-Day Badge -->
                         <td class="py-4 px-4 whitespace-nowrap">
                             <p class="font-extrabold text-slate-900 text-xs">${g.customer_name}</p>
                             <p class="text-[11px] text-slate-500 font-medium mt-1 flex items-center gap-1.5">
@@ -805,7 +892,6 @@
                             ` : ''}
                         </td>
 
-                        <!-- 4. Products with Thumbnails -->
                         <td class="py-4 px-4">
                             <div class="space-y-1.5">
                                 ${prodListHtml}
@@ -813,18 +899,15 @@
                             ${moreProdBtnHtml}
                         </td>
 
-                        <!-- 5. Total Amount & Item Count -->
                         <td class="py-4 px-4 whitespace-nowrap">
                             <p class="font-extrabold text-slate-900 text-xs">$${Number(g.total).toFixed(2)}</p>
                             <p class="text-[11px] text-slate-400 font-semibold mt-0.5">${g.items_count} item(s)</p>
                         </td>
 
-                        <!-- 6. Status Pill -->
                         <td class="py-4 px-4 whitespace-nowrap">
                             ${renderStatusPill(g.status)}
                         </td>
 
-                        <!-- 7. Actions (Dropdown + View Button) -->
                         <td class="py-4 px-5 text-right whitespace-nowrap">
                             <div class="inline-flex items-center gap-2">
                                 ${actionHtml}

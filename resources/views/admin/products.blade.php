@@ -49,16 +49,12 @@
         <div class="space-y-7 overflow-y-auto pr-1">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    
                     <div>
                         <div class="flex items-center gap-1.5">
                             <span class="font-extrabold text-base tracking-tight text-white">CollectionTrend</span>
-                            
                         </div>
-                        
                     </div>
                 </div>
-                
             </div>
 
             <div class="space-y-1.5">
@@ -98,8 +94,6 @@
 
             <div class="space-y-1.5">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Growth & Store</p>
-
-                
 
                 <a href="{{ route('admin.settings') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
                     <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-xs"><i class="fa-solid fa-sliders"></i></span>
@@ -167,7 +161,6 @@
                         <i class="fa-solid fa-circle-check text-emerald-600"></i>
                         <span>{{ session('success') }}</span>
                     </div>
-                    
                 </div>
             @endif
 
@@ -180,11 +173,9 @@
 
             <div class="bg-white rounded-3xl p-6 border border-slate-100 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">All Products </h2>
-                    
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">All Products</h2>
                 </div>
                 <div class="flex items-center gap-2.5">
-                    
                     <a href="{{ route('admin.products.create') }}" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-2xl shadow-md shadow-indigo-600/20 transition">
                         <i class="fa-solid fa-plus"></i>
                         <span>Add New Product</span>
@@ -375,20 +366,24 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">PRICE ($) *</label>
-                        <input id="editProdPrice" name="price" type="number" step="0.01" min="0" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">DISCOUNT (%)</label>
+                        <input id="editProdDiscount" type="number" step="0.01" min="0" max="100" placeholder="e.g. 20" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">OLD PRICE ($)</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">ORIGINAL / OLD PRICE ($)</label>
                         <input id="editProdOldPrice" name="old_price" type="number" step="0.01" min="0" placeholder="Optional" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
                     </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">SALE PRICE ($) *</label>
+                        <input id="editProdPrice" name="price" type="number" step="0.01" min="0" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-extrabold text-indigo-700 outline-none focus:ring-2 focus:ring-indigo-500/30">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">BADGE TAG</label>
                         <input id="editProdBadge" name="badge" type="text" placeholder="e.g. New, -20%" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
                     </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">STOCK QTY *</label>
                         <input id="editProdStock" name="stock" type="number" min="0" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30">
@@ -443,10 +438,109 @@
 
             const editModal = document.getElementById('editProductModal');
             const editForm = document.getElementById('editProductForm');
+            const editDiscountInput = document.getElementById('editProdDiscount');
+            const editOldPriceInput = document.getElementById('editProdOldPrice');
+            const editPriceInput = document.getElementById('editProdPrice');
+            const editBadgeInput = document.getElementById('editProdBadge');
             const editStockInput = document.getElementById('editProdStock');
             const editStatusSelect = document.getElementById('editProdStatus');
             const saveEditProdBtn = document.getElementById('saveEditProdBtn');
             const editModalTargetHint = document.getElementById('editModalTargetHint');
+
+            let isSyncingPrices = false;
+            let basePriceBeforeDiscount = 0;
+
+            function applyDiscountToPrice() {
+                if (isSyncingPrices || !editDiscountInput || !editOldPriceInput || !editPriceInput) return;
+                isSyncingPrices = true;
+
+                const rawDiscount = editDiscountInput.value.trim();
+                if (rawDiscount === '') {
+                    if (basePriceBeforeDiscount > 0) {
+                        editPriceInput.value = basePriceBeforeDiscount.toFixed(2);
+                    }
+                    isSyncingPrices = false;
+                    return;
+                }
+
+                let discount = Number(rawDiscount);
+                if (!Number.isFinite(discount) || discount < 0) {
+                    discount = 0;
+                }
+                if (discount > 100) {
+                    discount = 100;
+                    editDiscountInput.value = '100';
+                }
+
+                let originalPrice = Number(editOldPriceInput.value);
+                if (!Number.isFinite(originalPrice) || originalPrice <= 0) {
+                    const currentSale = Number(editPriceInput.value);
+                    originalPrice = basePriceBeforeDiscount > 0
+                        ? basePriceBeforeDiscount
+                        : (Number.isFinite(currentSale) && currentSale > 0 ? currentSale : 0);
+                    if (originalPrice > 0) {
+                        editOldPriceInput.value = originalPrice.toFixed(2);
+                    }
+                }
+
+                if (originalPrice > 0) {
+                    const salePrice = originalPrice * (1 - discount / 100);
+                    editPriceInput.value = Math.max(0, salePrice).toFixed(2);
+                }
+
+                if (editBadgeInput && discount > 0) {
+                    const currentBadge = (editBadgeInput.value || '').trim();
+                    if (!currentBadge || currentBadge.toUpperCase() === 'IN STOCK' || /^-\d+(\.\d+)?%$/.test(currentBadge)) {
+                        const cleanPct = Number.isInteger(discount) ? String(discount) : String(Number(discount.toFixed(1)));
+                        editBadgeInput.value = `-${cleanPct}%`;
+                    }
+                }
+
+                isSyncingPrices = false;
+            }
+
+            function syncDiscountFromPrices() {
+                if (isSyncingPrices || !editDiscountInput || !editOldPriceInput || !editPriceInput) return;
+                isSyncingPrices = true;
+
+                const oldP = Number(editOldPriceInput.value);
+                const saleP = Number(editPriceInput.value);
+
+                if (Number.isFinite(oldP) && oldP > 0 && Number.isFinite(saleP) && oldP > saleP) {
+                    const pct = ((oldP - saleP) / oldP) * 100;
+                    editDiscountInput.value = Number.isInteger(pct) ? String(pct) : pct.toFixed(1);
+                    basePriceBeforeDiscount = oldP;
+                } else {
+                    if (Number.isFinite(saleP) && saleP > 0 && (!Number.isFinite(oldP) || oldP <= 0)) {
+                        basePriceBeforeDiscount = saleP;
+                    }
+                    editDiscountInput.value = '';
+                }
+
+                isSyncingPrices = false;
+            }
+
+            editDiscountInput?.addEventListener('input', applyDiscountToPrice);
+            editOldPriceInput?.addEventListener('input', () => {
+                const oldP = Number(editOldPriceInput.value);
+                if (Number.isFinite(oldP) && oldP > 0) {
+                    basePriceBeforeDiscount = oldP;
+                }
+                if (editDiscountInput && editDiscountInput.value.trim() !== '') {
+                    applyDiscountToPrice();
+                } else {
+                    syncDiscountFromPrices();
+                }
+            });
+            editPriceInput?.addEventListener('input', () => {
+                if (!editDiscountInput || editDiscountInput.value.trim() === '') {
+                    const saleP = Number(editPriceInput.value);
+                    if (Number.isFinite(saleP) && saleP > 0) {
+                        basePriceBeforeDiscount = saleP;
+                    }
+                    syncDiscountFromPrices();
+                }
+            });
 
             let leftPageAt = null;
             document.addEventListener('visibilitychange', () => {
@@ -497,11 +591,26 @@
                     editModalTargetHint.textContent = `Product #PRD-${id} → ${actionUrl}`;
                 }
 
+                const priceNum = Number(btn.getAttribute('data-price') || 0);
+                const oldPriceRaw = btn.getAttribute('data-old-price') || '';
+                const oldPriceNum = Number(oldPriceRaw);
+
                 document.getElementById('editProdName').value = btn.getAttribute('data-name') || '';
                 document.getElementById('editProdCategory').value = (btn.getAttribute('data-category') || 'fashion').toLowerCase();
-                document.getElementById('editProdPrice').value = btn.getAttribute('data-price') || 0;
-                document.getElementById('editProdOldPrice').value = btn.getAttribute('data-old-price') || '';
-                document.getElementById('editProdBadge').value = btn.getAttribute('data-badge') || '';
+                if (editPriceInput) editPriceInput.value = Number.isFinite(priceNum) ? priceNum.toFixed(2) : '0.00';
+                if (editOldPriceInput) editOldPriceInput.value = oldPriceRaw !== '' && Number.isFinite(oldPriceNum) && oldPriceNum > 0 ? oldPriceNum.toFixed(2) : '';
+                if (editBadgeInput) editBadgeInput.value = btn.getAttribute('data-badge') || '';
+
+                if (editDiscountInput) {
+                    if (Number.isFinite(oldPriceNum) && oldPriceNum > 0 && Number.isFinite(priceNum) && oldPriceNum > priceNum) {
+                        const pct = ((oldPriceNum - priceNum) / oldPriceNum) * 100;
+                        editDiscountInput.value = Number.isInteger(pct) ? String(pct) : pct.toFixed(1);
+                        basePriceBeforeDiscount = oldPriceNum;
+                    } else {
+                        editDiscountInput.value = '';
+                        basePriceBeforeDiscount = Number.isFinite(priceNum) && priceNum > 0 ? priceNum : 0;
+                    }
+                }
 
                 const stockVal = Number(btn.getAttribute('data-stock') ?? 0);
                 const safeStock = Number.isFinite(stockVal) ? Math.max(0, stockVal) : 0;
