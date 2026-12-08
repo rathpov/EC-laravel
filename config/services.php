@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'firebase' => [
+        'credentials_base64' => env('FIREBASE_CREDENTIALS_BASE64'),
+        'database_url' => env('FIREBASE_DATABASE_URL'),
+    ],
+
 ];
+
+
+
