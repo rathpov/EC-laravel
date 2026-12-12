@@ -282,7 +282,7 @@
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
             <div>
                 <h2 class="text-2xl font-black text-gray-900">All Products</h2>
-                <p id="activeFilterSummary" class="text-xs text-gray-700 font-medium mt-1"></p>
+                
             </div>
 
             <div class="flex flex-col sm:flex-row sm:items-center gap-3">

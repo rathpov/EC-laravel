@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
+use Kreait\Firebase\Contract\Database;
 
 class HomeController extends Controller
 {
+    public function __construct(private Database $database)
+    {
+    }
+
     public function index()
     {
         return view('welcome');
@@ -29,8 +31,8 @@ class HomeController extends Controller
     public function signup(Request $request)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'name'     => ['required', 'string', 'max:255'],
+            'email'    => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:6'],
         ]);
 
@@ -38,22 +40,39 @@ class HomeController extends Controller
             $email = strtolower(trim($validated['email']));
             $role = $email === 'admin@gmail.com' ? 'admin' : 'user';
 
-            $data = [
-                'name' => trim($validated['name']),
-                'email' => $email,
-                'password' => Hash::make($validated['password']),
-            ];
+            $usersRef = $this->database->getReference('users');
+            $existingUsers = $usersRef->getValue() ?? [];
 
-            if (Schema::hasColumn('users', 'role')) {
-                $data['role'] = $role;
+            if (is_array($existingUsers)) {
+                foreach ($existingUsers as $user) {
+                    if (is_array($user) && strtolower((string) ($user['email'] ?? '')) === $email) {
+                        return back()
+                            ->withInput($request->except('password'))
+                            ->withErrors(['email' => 'The email has already been taken.']);
+                    }
+                }
             }
 
-            $user = User::create($data);
+            $newUserRef = $usersRef->push();
+            $userData = [
+                'id'         => $newUserRef->getKey(),
+                'name'       => trim($validated['name']),
+                'email'      => $email,
+                'password'   => Hash::make($validated['password']),
+                'role'       => $role,
+                'created_at' => now()->toIso8601String(),
+            ];
 
-            Auth::login($user);
-            session(['user_name' => $user->name, 'user_role' => $user->role ?? $role]);
+            $newUserRef->set($userData);
 
-            if (($user->role ?? $role) === 'admin') {
+            session([
+                'user_id'   => $userData['id'],
+                'user_name' => $userData['name'],
+                'user_role' => $userData['role'],
+            ]);
+
+            if ($role === 'admin') {
+                session(['admin_logged_in' => true]);
                 return redirect()->route('admin.dashboard');
             }
 
@@ -63,14 +82,18 @@ class HomeController extends Controller
 
             return back()
                 ->withInput($request->except('password'))
-                ->with('error', 'Unable to create account right now. Please check database or try again.');
+                ->with('error', 'Unable to create account right now. Please check Firebase connection or try again.');
         }
     }
 
     public function loginAdmin(Request $request)
     {
         if ($request->email === 'admin@gmail.com' && $request->password === '123456789') {
-            session(['admin_logged_in' => true]);
+            session([
+                'admin_logged_in' => true,
+                'user_role'       => 'admin',
+            ]);
+
             return redirect()->route('admin.dashboard');
         }
 

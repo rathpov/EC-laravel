@@ -67,7 +67,7 @@
             'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120'
         );
 
-        // 1. ទាញ Orders ពី Firebase Realtime Database
+        // 1. ទាញ Orders ពី Firebase Realtime Database (ឬ fallback ទៅ $orders បើមាន)
         $allOrdersList = [];
         if ($firebaseDb) {
             try {
@@ -104,10 +104,36 @@
             }
         }
 
+        if (empty($allOrdersList) && isset($orders)) {
+            $allOrdersList = collect($orders)->map(function ($o, $idx) {
+                $isArr = is_array($o);
+                $rawDate = $isArr ? ($o['created_at'] ?? null) : ($o->created_at ?? null);
+                try {
+                    $dt = $rawDate ? Carbon::parse((string) $rawDate) : null;
+                } catch (\Throwable $e) {
+                    $dt = null;
+                }
+                $itemsCount = (int) ($isArr ? ($o['items_count'] ?? 1) : ($o->items_count ?? 1));
+                $id = $isArr ? ($o['id'] ?? $idx) : ($o->id ?? $idx);
+
+                return [
+                    'id'             => $id,
+                    'order_code'     => ($isArr ? ($o['order_code'] ?? null) : ($o->order_code ?? null)) ?? ('#ORD' . $id),
+                    'customer_name'  => (string) (($isArr ? ($o['customer_name'] ?? '') : ($o->customer_name ?? '')) ?? ''),
+                    'customer_email' => (string) (($isArr ? ($o['customer_email'] ?? '') : ($o->customer_email ?? '')) ?? ''),
+                    'total'          => (float) (($isArr ? ($o['total'] ?? 0) : ($o->total ?? 0)) ?? 0),
+                    'status'         => (string) (($isArr ? ($o['status'] ?? 'Processing') : ($o->status ?? 'Processing')) ?? 'Processing'),
+                    'items_summary'  => (string) (($isArr ? ($o['items_summary'] ?? null) : ($o->items_summary ?? null)) ?: (max(1, $itemsCount) . ' item(s)')),
+                    'created_at_obj' => $dt,
+                    'date_label'     => $dt ? $dt->format('M d, Y') : '-',
+                ];
+            })->values()->all();
+        }
+
         $allOrdersCollection = collect($allOrdersList);
         $ordersCount = $allOrdersCollection->count();
 
-        // 2. ទាញចំនួន Products ពី Firebase Realtime Database
+        // 2. ទាញចំនួន Products ពី Firebase Realtime Database (ឬ fallback ទៅ $products)
         $productsCount = 0;
         if ($firebaseDb) {
             try {
@@ -119,26 +145,38 @@
                 $productsCount = 0;
             }
         }
+        if ($productsCount === 0 && isset($products)) {
+            $productsCount = collect($products)->count();
+        }
 
-        // 3. ទាញ Customers / Users ពី Firebase Realtime Database ('customers' ឬ 'users')
+        // 3. ទាញ Customers / Users ដែលបាន Sign Up ទាំងអស់ពី Firebase ('customers' + 'users')
         $rawUsersList = [];
         if ($firebaseDb) {
             try {
-                $fbCustomers = $firebaseDb->getReference('customers')->getValue();
-                $fbUsers = $firebaseDb->getReference('users')->getValue();
-                $sourceNode = (is_array($fbCustomers) && !empty($fbCustomers))
-                    ? $fbCustomers
-                    : (is_array($fbUsers) ? $fbUsers : []);
-
-                foreach ($sourceNode as $uKey => $u) {
-                    if (!is_array($u)) {
-                        continue;
+                $mergedRaw = [];
+                foreach (['customers', 'users'] as $node) {
+                    $snap = $firebaseDb->getReference($node)->getValue();
+                    if (is_array($snap)) {
+                        foreach ($snap as $uKey => $u) {
+                            if (!is_array($u)) {
+                                continue;
+                            }
+                            $row = $u;
+                            $row['id'] = (string) ($u['id'] ?? $uKey);
+                            $mergedRaw[] = $row;
+                        }
                     }
-                    $row = $u;
-                    $row['id'] = $u['id'] ?? $uKey;
-                    $rawUsersList[] = $row;
                 }
-                $rawUsersList = array_reverse($rawUsersList);
+
+                // Deduplicate តាម email (បើមាន email ដូចគ្នា យកទិន្នន័យចុងក្រោយ)
+                $dedupedByEmail = [];
+                foreach ($mergedRaw as $row) {
+                    $emailKey = strtolower(trim((string) ($row['email'] ?? '')));
+                    $key = $emailKey !== '' ? $emailKey : ('id_' . $row['id']);
+                    $dedupedByEmail[$key] = $row;
+                }
+
+                $rawUsersList = array_reverse(array_values($dedupedByEmail));
             } catch (\Throwable $e) {
                 $rawUsersList = [];
             }
@@ -153,11 +191,12 @@
         $thirtyDaysAgo = $now->copy()->subDays(30);
 
         $registeredCustomers = $rawUsers->values()->map(function ($u, $idx) use ($allOrdersCollection, $sevenDaysAgo, $thirtyDaysAgo) {
-            $name = is_array($u) ? ($u['name'] ?? 'Customer') : ($u->name ?? 'Customer');
-            $email = is_array($u) ? ($u['email'] ?? '-') : ($u->email ?? '-');
-            $phone = is_array($u) ? ($u['phone'] ?? '-') : ($u->phone ?? '-');
-            $address = is_array($u) ? ($u['address'] ?? '-') : ($u->address ?? '-');
-            $rawId = is_array($u) ? ($u['id'] ?? ($idx + 1)) : ($u->id ?? ($idx + 1));
+            $name = trim((string) (is_array($u) ? ($u['name'] ?? 'Customer') : ($u->name ?? 'Customer'))) ?: 'Customer';
+            $email = trim((string) (is_array($u) ? ($u['email'] ?? '-') : ($u->email ?? '-'))) ?: '-';
+            $phone = trim((string) (is_array($u) ? ($u['phone'] ?? '-') : ($u->phone ?? '-'))) ?: '-';
+            $address = trim((string) (is_array($u) ? ($u['address'] ?? '-') : ($u->address ?? '-'))) ?: '-';
+            $role = trim((string) (is_array($u) ? ($u['role'] ?? 'user') : ($u->role ?? 'user'))) ?: 'user';
+            $rawId = (string) (is_array($u) ? ($u['id'] ?? ($idx + 1)) : ($u->id ?? ($idx + 1)));
 
             $rawCreated = is_array($u) ? ($u['created_at'] ?? null) : ($u->created_at ?? null);
             $rawUpdated = is_array($u) ? ($u['updated_at'] ?? null) : ($u->updated_at ?? null);
@@ -179,7 +218,8 @@
                 $uName = strtolower(trim((string) $name));
                 $oEmail = strtolower(trim((string) ($o['customer_email'] ?? '')));
                 $uEmail = strtolower(trim((string) $email));
-                return ($uName !== '' && $oName === $uName) || ($uEmail !== '' && $uEmail !== '-' && $oEmail !== '' && $oEmail === $uEmail);
+                return ($uName !== '' && $oName === $uName)
+                    || ($uEmail !== '' && $uEmail !== '-' && $oEmail !== '' && $oEmail === $uEmail);
             });
 
             $ordersList = $userOrders->map(function ($o) {
@@ -203,21 +243,24 @@
                 || ($updatedAtObj && $updatedAtObj->gte($sevenDaysAgo))
                 || ($createdAtObj && $createdAtObj->gte($sevenDaysAgo));
 
-            $isNewSignup = $createdAtObj ? $createdAtObj->gte($thirtyDaysAgo) : false;
+            $isNewSignup = $createdAtObj ? $createdAtObj->gte($thirtyDaysAgo) : true;
 
-            $parts = preg_split('/\s+/', trim((string) $name));
+            $parts = preg_split('/\s+/', $name);
             $initials = strtoupper(
-                substr($parts[0] ?? 'C', 0, 1) .
-                (isset($parts[1]) ? substr($parts[1], 0, 1) : substr($parts[0] ?? 'U', 1, 1))
+                mb_substr($parts[0] ?? 'C', 0, 1) .
+                (isset($parts[1]) ? mb_substr($parts[1], 0, 1) : mb_substr($parts[0] ?? 'U', 1, 1))
             );
+
+            $shortId = strlen($rawId) > 6 ? strtoupper(substr($rawId, -6)) : str_pad($rawId, 3, '0', STR_PAD_LEFT);
 
             return [
                 'id'           => $rawId,
-                'code'         => '#CUS-' . str_pad((string) $rawId, 3, '0', STR_PAD_LEFT),
+                'code'         => '#CUS-' . $shortId,
                 'name'         => $name,
                 'email'        => $email,
                 'phone'        => $phone,
                 'address'      => $address,
+                'role'         => $role,
                 'initials'     => $initials ?: 'CU',
                 'orders_count' => $totalOrdersCount,
                 'total_spent'  => $totalSpent,
@@ -250,6 +293,9 @@
                         </div>
                     </div>
                 </div>
+                <button id="closeSidebarBtn" type="button" class="lg:hidden w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" aria-label="Close menu">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
             </div>
 
             <div class="space-y-1.5">
@@ -345,7 +391,7 @@
             </div>
 
             <div class="flex items-center gap-3 shrink-0">
-                <a href="{{ route('admin.products') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-extrabold shadow-sm shadow-indigo-500/25 transition">
+                <a href="{{ route('admin.products.create') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-extrabold shadow-sm shadow-indigo-500/25 transition">
                     <i class="fa-solid fa-plus text-[11px]"></i>
                     <span>Add Product</span>
                 </a>
@@ -465,15 +511,58 @@
                             </tr>
                         </thead>
                         <tbody id="customersTableBody" class="divide-y divide-slate-100 text-xs text-slate-700">
-                            <tr>
-                                <td colspan="5" class="py-10 px-6 text-center text-slate-400">Loading registered customers...</td>
-                            </tr>
+                            @forelse($registeredCustomers as $idx => $c)
+                                @php
+                                    $avatarClasses = [
+                                        'bg-indigo-100 text-indigo-700',
+                                        'bg-rose-100 text-rose-600',
+                                        'bg-amber-100 text-amber-700',
+                                        'bg-emerald-100 text-emerald-700',
+                                        'bg-sky-100 text-sky-700',
+                                    ];
+                                    $avClass = $avatarClasses[$idx % count($avatarClasses)];
+                                    $badgeClass = ($c['orders_count'] ?? 0) > 0
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                                        : 'bg-amber-50 text-amber-700 border-amber-200/80';
+                                @endphp
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="py-4 px-6 whitespace-nowrap">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-9 h-9 rounded-full {{ $avClass }} font-extrabold text-xs flex items-center justify-center shrink-0">
+                                                {{ $c['initials'] }}
+                                            </div>
+                                            <div>
+                                                <p class="font-extrabold text-slate-900 text-xs">{{ $c['name'] }}</p>
+                                                <p class="text-[11px] text-slate-400 font-medium mt-0.5">ID: {{ $c['code'] }}</p>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="py-4 px-6 whitespace-nowrap text-slate-600 font-medium">{{ $c['email'] }}</td>
+                                    <td class="py-4 px-6 whitespace-nowrap">
+                                        <span class="inline-flex items-center {{ $badgeClass }} border font-extrabold text-[11px] px-3 py-1 rounded-full">
+                                            {{ $c['orders_count'] }} {{ $c['orders_count'] === 1 ? 'Order' : 'Orders' }}
+                                        </span>
+                                    </td>
+                                    <td class="py-4 px-6 whitespace-nowrap text-slate-600 font-medium">{{ $c['joined_date'] }}</td>
+                                    <td class="py-4 px-6 whitespace-nowrap text-right">
+                                        <button type="button" data-idx="{{ $idx }}" class="view-customer-btn px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-[#4F46E5] text-slate-700 font-bold text-xs transition">
+                                            View
+                                        </button>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="py-12 px-6 text-center text-slate-400">
+                                        No registered customer accounts found.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
 
                 <div class="px-6 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 font-medium">
-                    <span id="customersResultSummary">Showing 0 results</span>
+                    <span id="customersResultSummary">Showing {{ min(5, $totalCustomersCount) }} of {{ $totalCustomersCount }} results</span>
                     <div id="customersPagination" class="flex items-center gap-1.5"></div>
                 </div>
             </section>

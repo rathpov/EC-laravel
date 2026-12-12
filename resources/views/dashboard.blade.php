@@ -38,30 +38,25 @@
 <body class="bg-[#F4F6FB] text-slate-800 antialiased flex h-screen overflow-hidden">
 
     @php
-        $products = $products ?? (class_exists(\App\Models\Product::class) ? \App\Models\Product::orderByDesc('id')->get() : collect());
-        $totalProductsCount = is_countable($products) ? count($products) : 0;
-        $adminGreetingName = auth()->user()->name ?? session('user_name') ?? 'Admin';
+        $productsCollection = collect($products ?? []);
+        $ordersCollection = collect($orders ?? []);
+
+        $totalProductsCount = $productsCollection->count();
+        $adminGreetingName = session('user_name') ?: 'Admin';
         $adminAvatar = session('user_avatar') ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120';
 
-        $dbOrdersCount = (\Illuminate\Support\Facades\Schema::hasTable('orders') && class_exists(\App\Models\Order::class))
-            ? \App\Models\Order::count()
-            : 12;
+        $dbOrdersCount = $ordersCollection->count();
 
-        $dbOrdersTotalRevenue = (\Illuminate\Support\Facades\Schema::hasTable('orders') && class_exists(\App\Models\Order::class))
-            ? (float) \App\Models\Order::sum('total')
-            : 0;
+        $dbOrdersTotalRevenue = (float) $ordersCollection->sum(function ($ord) {
+            return is_numeric(data_get($ord, 'total')) ? (float) data_get($ord, 'total') : 0.0;
+        });
 
         $displaySales = $dbOrdersTotalRevenue > 0
             ? '$' . number_format($dbOrdersTotalRevenue + 52480, 0)
             : '$52,480';
 
-        $recentDbOrders = (\Illuminate\Support\Facades\Schema::hasTable('orders') && class_exists(\App\Models\Order::class))
-            ? \App\Models\Order::orderByDesc('id')->take(4)->get()
-            : collect();
-
-        $topProducts = is_countable($products) && count($products) > 0
-            ? collect($products)->take(4)
-            : collect();
+        $recentDbOrders = $ordersCollection->take(4);
+        $topProducts = $productsCollection->take(4);
     @endphp
 
     <!-- Mobile Sidebar Backdrop -->
@@ -73,13 +68,10 @@
             <!-- Brand Header -->
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    
                     <div>
                         <div class="flex items-center gap-1.5">
                             <span class="font-extrabold text-base tracking-tight text-white">CollectionTrend</span>
-                           
                         </div>
-                        
                     </div>
                 </div>
                 <button id="closeSidebarBtn" type="button" class="lg:hidden w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white" aria-label="Close sidebar">
@@ -140,8 +132,6 @@
 
             <div class="space-y-1.5">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mb-2">Growth & Store</p>
-
-                
 
                 <a href="{{ \Illuminate\Support\Facades\Route::has('admin.settings') ? route('admin.settings') : url('/admin/settings') }}"
                    class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
@@ -234,13 +224,9 @@
 
                 <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                     <div class="space-y-2.5 max-w-2xl">
-                        
                         <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">
-                             <span class="text-amber-300">Collection Trend Dashboard</span>
+                            <span class="text-amber-300">Collection Trend Dashboard</span>
                         </h2>
-                        <!-- <p class="text-xs sm:text-sm text-indigo-100/85 max-w-xl leading-relaxed">
-                            Manage your database catalog, monitor customer orders in real time, and track weekly revenue performance from one unified workspace.
-                        </p> -->
                         <div class="flex flex-wrap items-center gap-3 pt-2">
                             <a href="{{ \Illuminate\Support\Facades\Route::has('admin.products.create') ? route('admin.products.create') : url('/admin/products/create') }}"
                                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-lg transition">
@@ -254,9 +240,6 @@
                             </a>
                         </div>
                     </div>
-
-                    <!-- Mini Live Summary Pill Box -->
-                    
                 </div>
             </section>
 
@@ -312,7 +295,7 @@
 
                 <div class="bg-white rounded-3xl p-5 border border-slate-100 shadow-card hover:shadow-soft transition">
                     <div class="flex items-center justify-between mb-4">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Database Products</span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Firebase Products</span>
                         <span class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
                             <i class="fa-solid fa-database"></i>
                         </span>
@@ -457,20 +440,22 @@
                             <p class="text-xs text-slate-400">Latest customer transactions</p>
                         </div>
                         <a href="{{ \Illuminate\Support\Facades\Route::has('admin.orders') ? route('admin.orders') : url('/admin/orders') }}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                            All Orders &rarr;
+                            All Orders →
                         </a>
                     </div>
 
                     <div id="dashboardRecentOrdersList" class="space-y-3">
-                        @if(count($recentDbOrders) > 0)
+                        @if($recentDbOrders->count() > 0)
                             @foreach($recentDbOrders as $ord)
                                 @php
-                                    $badgeStyle = match($ord->status) {
+                                    $ordStatus = data_get($ord, 'status', 'Processing');
+                                    $badgeStyle = match($ordStatus) {
                                         'Delivered' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
                                         'Shipped'   => 'bg-sky-50 text-sky-700 border-sky-200',
                                         'Pending'   => 'bg-rose-50 text-rose-700 border-rose-200',
                                         default     => 'bg-amber-50 text-amber-700 border-amber-200',
                                     };
+                                    $ordSummary = data_get($ord, 'items_summary') ?: (data_get($ord, 'items_count', 1) . ' item(s)');
                                 @endphp
                                 <div class="searchable-row flex items-center justify-between p-3.5 rounded-2xl bg-slate-50/80 hover:bg-slate-100/70 border border-slate-100 transition">
                                     <div class="flex items-center gap-3.5 min-w-0">
@@ -478,12 +463,12 @@
                                             <i class="fa-solid fa-box"></i>
                                         </div>
                                         <div class="min-w-0">
-                                            <h4 class="text-xs font-extrabold text-slate-900 truncate">{{ $ord->customer_name }} — {{ $ord->items_summary ?: ($ord->items_count . ' item(s)') }}</h4>
-                                            <p class="text-[11px] text-slate-400 truncate">{{ $ord->order_code }} • ${{ number_format((float)$ord->total, 2) }}</p>
+                                            <h4 class="text-xs font-extrabold text-slate-900 truncate">{{ data_get($ord, 'customer_name', 'Customer') }} — {{ $ordSummary }}</h4>
+                                            <p class="text-[11px] text-slate-400 truncate">{{ data_get($ord, 'order_code', '#ORD') }} • ${{ number_format((float) data_get($ord, 'total', 0), 2) }}</p>
                                         </div>
                                     </div>
                                     <span class="text-[10px] font-extrabold px-3 py-1 rounded-full border shrink-0 {{ $badgeStyle }}">
-                                        {{ $ord->status ?: 'Processing' }}
+                                        {{ $ordStatus ?: 'Processing' }}
                                     </span>
                                 </div>
                             @endforeach
@@ -522,18 +507,18 @@
                     <div class="flex items-center justify-between">
                         <div>
                             <h3 class="text-base font-extrabold text-slate-900">Catalog Products</h3>
-                            <p class="text-xs text-slate-400">Recently added database items</p>
+                            <p class="text-xs text-slate-400">Recently added Firebase items</p>
                         </div>
                         <a href="{{ \Illuminate\Support\Facades\Route::has('admin.products') ? route('admin.products') : url('/admin/products') }}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                            Catalog &rarr;
+                            Catalog →
                         </a>
                     </div>
 
                     <div id="dashboardProductsList" class="space-y-3">
-                        @if(count($topProducts) > 0)
+                        @if($topProducts->count() > 0)
                             @foreach($topProducts as $idx => $item)
                                 @php
-                                    $pImg = $item->image ?: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=120';
+                                    $pImg = data_get($item, 'image') ?: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=120';
                                     if (!str_starts_with($pImg, 'http://') && !str_starts_with($pImg, 'https://') && !str_starts_with($pImg, 'data:image') && !str_starts_with($pImg, '/storage')) {
                                         $pImg = asset('storage/' . ltrim($pImg, '/'));
                                     }
@@ -541,18 +526,18 @@
                                 <div class="searchable-row flex items-center justify-between p-3 rounded-2xl bg-slate-50/80 hover:bg-slate-100/70 border border-slate-100 transition">
                                     <div class="flex items-center gap-3 min-w-0">
                                         <span class="w-5 text-xs font-extrabold text-indigo-600 shrink-0">#{{ $idx + 1 }}</span>
-                                        <img src="{{ $pImg }}" alt="{{ $item->name }}" class="w-10 h-10 rounded-xl object-cover bg-slate-200 shrink-0">
+                                        <img src="{{ $pImg }}" alt="{{ data_get($item, 'name', 'Product') }}" class="w-10 h-10 rounded-xl object-cover bg-slate-200 shrink-0">
                                         <div class="min-w-0">
-                                            <h4 class="text-xs font-bold text-slate-900 truncate">{{ $item->name }}</h4>
-                                            <p class="text-[11px] text-slate-400 truncate">{{ ucfirst($item->category ?? 'Fashion') }} • Stock: {{ $item->stock ?? 0 }}</p>
+                                            <h4 class="text-xs font-bold text-slate-900 truncate">{{ data_get($item, 'name', 'Product') }}</h4>
+                                            <p class="text-[11px] text-slate-400 truncate">{{ ucfirst(data_get($item, 'category', 'Fashion')) }} • Stock: {{ data_get($item, 'stock', 0) }}</p>
                                         </div>
                                     </div>
-                                    <span class="text-xs font-extrabold text-slate-900 shrink-0">${{ number_format((float)($item->price ?? 0), 2) }}</span>
+                                    <span class="text-xs font-extrabold text-slate-900 shrink-0">${{ number_format((float) data_get($item, 'price', 0), 2) }}</span>
                                 </div>
                             @endforeach
                         @else
                             <div class="text-center py-8 text-xs text-slate-400">
-                                No products found in database yet.
+                                No products found in Firebase yet.
                             </div>
                         @endif
                     </div>
@@ -582,7 +567,6 @@
         closeSidebarBtn?.addEventListener('click', closeSidebar);
         mobileSidebarBackdrop?.addEventListener('click', closeSidebar);
 
-        // Chart hover readout
         const readout = document.getElementById('chartHoverReadout');
         document.querySelectorAll('#weeklyChartBars > div').forEach((bar) => {
             bar.addEventListener('mouseenter', () => {
@@ -591,7 +575,6 @@
             });
         });
 
-        // Quick search filter across cards
         document.getElementById('dashboardSearchInput')?.addEventListener('input', (e) => {
             const q = (e.target.value || '').trim().toLowerCase();
             document.querySelectorAll('.searchable-row').forEach((row) => {

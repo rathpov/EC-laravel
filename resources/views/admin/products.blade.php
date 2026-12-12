@@ -35,11 +35,11 @@
 <body class="bg-[#F4F6FB] text-slate-800 antialiased flex h-screen overflow-hidden">
 
     @php
-        $adminGreetingName = session('user_name') ?? auth()->user()->name ?? 'Admin';
+        $productsCollection = collect($products ?? []);
+        $ordersCollection = collect($orders ?? []);
+        $adminGreetingName = session('user_name') ?: 'Admin';
         $adminAvatar = session('user_avatar') ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120';
-        $ordersCount = (\Illuminate\Support\Facades\Schema::hasTable('orders') && class_exists(\App\Models\Order::class))
-            ? \App\Models\Order::count()
-            : 12;
+        $ordersCount = $ordersCollection->count();
     @endphp
 
     <div id="mobileSidebarBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden lg:hidden"></div>
@@ -70,7 +70,7 @@
                         <span class="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs"><i class="fa-solid fa-box-open"></i></span>
                         <span>Products</span>
                     </div>
-                    <span class="bg-indigo-100 text-indigo-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">{{ $products->count() }}</span>
+                    <span class="bg-indigo-100 text-indigo-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">{{ $productsCollection->count() }}</span>
                 </a>
 
                 <a href="{{ route('admin.orders') }}" class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-indigo-100 hover:bg-white/10 hover:text-white font-medium text-sm transition">
@@ -203,24 +203,28 @@
                                 $fallbackImg = 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=300';
                             @endphp
 
-                            @forelse($products as $product)
+                            @forelse($productsCollection as $product)
                                 @php
-                                    $rawCategory = strtolower(trim($product->category ?? 'fashion'));
+                                    $prodId = data_get($product, 'id', '');
+                                    $prodName = data_get($product, 'name', 'Product');
+                                    $rawCategory = strtolower(trim((string) data_get($product, 'category', 'fashion')));
                                     $cleanCategory = in_array($rawCategory, $allowedCategories) ? $rawCategory : 'fashion';
 
-                                    $imgUrl = $product->image ?: $fallbackImg;
+                                    $imgUrl = data_get($product, 'image') ?: $fallbackImg;
                                     if (!str_starts_with($imgUrl, 'http://') && !str_starts_with($imgUrl, 'https://') && !str_starts_with($imgUrl, 'data:image')) {
                                         $imgUrl = asset('storage/' . ltrim($imgUrl, '/'));
                                     }
 
-                                    $stockQty = max(0, (int) ($product->stock ?? 0));
-                                    $rawStatus = strtolower(trim((string) ($product->status ?? 'active')));
+                                    $stockQty = max(0, (int) data_get($product, 'stock', 0));
+                                    $rawStatus = strtolower(trim((string) data_get($product, 'status', 'active')));
                                     $isInStock = ($stockQty > 0) && ($rawStatus !== 'out_of_stock');
                                     $effectiveStatus = $isInStock ? 'active' : 'out_of_stock';
 
-                                    $target = $product->display_target ?? 'all_products';
+                                    $target = data_get($product, 'display_target', 'all_products');
                                     $statusLabel = $isInStock ? 'In Stock' : 'Out of Stock';
-                                    $searchBlob = strtolower(($product->name ?? '') . ' ' . $cleanCategory . ' ' . $statusLabel . ' ' . $target);
+                                    $searchBlob = strtolower($prodName . ' ' . $cleanCategory . ' ' . $statusLabel . ' ' . $target);
+                                    $priceVal = (float) data_get($product, 'price', 0);
+                                    $oldPriceVal = data_get($product, 'old_price');
                                 @endphp
                                 <tr class="product-row hover:bg-slate-50/70 transition" data-search="{{ $searchBlob }}">
                                     <td class="py-4 px-6">
@@ -228,12 +232,12 @@
                                             <div class="w-11 h-11 rounded-2xl bg-slate-100 border border-slate-200/70 overflow-hidden shrink-0">
                                                 <img src="{{ $imgUrl }}"
                                                      class="w-full h-full object-cover"
-                                                     alt="{{ $product->name }}"
+                                                     alt="{{ $prodName }}"
                                                      onerror="this.onerror=null;this.src='{{ $fallbackImg }}';">
                                             </div>
                                             <div>
-                                                <p class="font-bold text-slate-900">{{ $product->name }}</p>
-                                                <p class="text-[11px] text-slate-400">ID: #PRD-{{ $product->id }}</p>
+                                                <p class="font-bold text-slate-900">{{ $prodName }}</p>
+                                                <p class="text-[11px] text-slate-400">ID: #PRD-{{ $prodId }}</p>
                                             </div>
                                         </div>
                                     </td>
@@ -252,9 +256,9 @@
                                         @endif
                                     </td>
                                     <td class="py-4 px-6 font-extrabold text-slate-900">
-                                        ${{ number_format((float) $product->price, 2) }}
-                                        @if(!empty($product->old_price) && (float) $product->old_price > (float) $product->price)
-                                            <span class="block text-[10px] font-semibold text-slate-400 line-through">${{ number_format((float) $product->old_price, 2) }}</span>
+                                        ${{ number_format($priceVal, 2) }}
+                                        @if(!empty($oldPriceVal) && (float) $oldPriceVal > $priceVal)
+                                            <span class="block text-[10px] font-semibold text-slate-400 line-through">${{ number_format((float) $oldPriceVal, 2) }}</span>
                                         @endif
                                     </td>
                                     <td class="py-4 px-6 font-bold {{ $isInStock ? 'text-emerald-600' : 'text-rose-600' }}">
@@ -270,22 +274,22 @@
                                             <button
                                                 type="button"
                                                 class="edit-prod-btn w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition flex items-center justify-center"
-                                                data-id="{{ $product->id }}"
-                                                data-name="{{ e($product->name) }}"
+                                                data-id="{{ $prodId }}"
+                                                data-name="{{ e($prodName) }}"
                                                 data-category="{{ $cleanCategory }}"
-                                                data-price="{{ $product->price }}"
-                                                data-old-price="{{ $product->old_price ?? '' }}"
-                                                data-badge="{{ e($product->badge ?? '') }}"
+                                                data-price="{{ $priceVal }}"
+                                                data-old-price="{{ $oldPriceVal ?? '' }}"
+                                                data-badge="{{ e(data_get($product, 'badge', '')) }}"
                                                 data-stock="{{ $stockQty }}"
                                                 data-status="{{ $effectiveStatus }}"
                                                 data-display-target="{{ $target }}"
-                                                data-image="{{ e($product->image ?? '') }}"
-                                                data-description="{{ e($product->description ?? '') }}"
+                                                data-image="{{ e(data_get($product, 'image', '')) }}"
+                                                data-description="{{ e(data_get($product, 'description', '')) }}"
                                                 title="Edit Product">
                                                 <i class="fa-solid fa-pen text-xs"></i>
                                             </button>
 
-                                            <form action="{{ route('admin.products.destroy', $product->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this product from the database?');">
+                                            <form action="{{ route('admin.products.destroy', $prodId) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this product from Firebase?');">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition flex items-center justify-center" title="Delete Product">
@@ -298,7 +302,7 @@
                             @empty
                                 <tr id="emptyDbRow">
                                     <td colspan="7" class="py-10 text-center text-slate-400 font-semibold">
-                                        No products found in database. Click "Add New Product" to create one.
+                                        No products found in Firebase. Click "Add New Product" to create one.
                                     </td>
                                 </tr>
                             @endforelse
@@ -313,7 +317,7 @@
                 </div>
 
                 <div class="px-6 py-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-semibold">
-                    <span id="adminTotalCountText">Total Products: {{ $products->count() }}</span>
+                    <span id="adminTotalCountText">Total Products: {{ $productsCollection->count() }}</span>
                 </div>
             </div>
         </main>
@@ -326,7 +330,7 @@
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                     <h3 class="text-base font-extrabold text-slate-900">Edit Product</h3>
-                    <p id="editModalTargetHint" class="text-[11px] text-slate-400">Saves to Database & updates Shop immediately</p>
+                    <p id="editModalTargetHint" class="text-[11px] text-slate-400">Saves to Firebase & updates Shop immediately</p>
                 </div>
                 <button id="closeEditModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
                     <i class="fa-solid fa-xmark text-xs"></i>
